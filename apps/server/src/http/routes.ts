@@ -4,6 +4,9 @@ import { z } from 'zod';
 import {
   AiProviderInput,
   ArticleContentInput,
+  AiJobCreateInput,
+  ArticleBulkActionInput,
+  ArticleBulkCreateInput,
   ArticleCreateInput,
   ArticlePatchInput,
   ChangePasswordInput,
@@ -29,8 +32,10 @@ import * as auth from '../app/auth.ts';
 import * as org from '../app/org.ts';
 import * as brand from '../app/brand.ts';
 import * as articles from '../app/articles.ts';
+import * as reports from '../app/reports.ts';
 import * as providers from '../ai/providers.ts';
 import { previewPrompt, runAi, usageReport } from '../ai/run.ts';
+import * as auto from '../ai/auto.ts';
 import { docToDocx } from '../export/docx.ts';
 import { SESSION_COOKIE } from './app.ts';
 
@@ -86,6 +91,22 @@ export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Pro
   app.post(`${P}/auth/password`, async (req) => {
     auth.changePassword(ctx, actorOf(req), ChangePasswordInput.parse(req.body));
     return { ok: true };
+  });
+  app.get(`${P}/reports`, async (req) => {
+    const q = z
+      .object({
+        by: z.enum(['user', 'project']),
+        from: z.coerce.number().int().min(0),
+        to: z.coerce.number().int().min(0),
+        today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        edges: z
+          .string()
+          .max(1000)
+          .default('')
+          .transform((s) => s.split(',').filter(Boolean).map(Number).filter(Number.isFinite)),
+      })
+      .parse(req.query);
+    return reports.report(ctx, actorOf(req), q);
   });
   app.get(`${P}/dashboard`, async (req) => articles.dashboard(ctx, actorOf(req), z.object({ since: z.coerce.number().default(0) }).parse(req.query).since));
 
@@ -192,6 +213,8 @@ export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Pro
     return articles.listArticles(ctx, actorOf(req), q);
   });
   app.post(`${P}/articles`, async (req) => articles.createArticle(ctx, actorOf(req), ArticleCreateInput.parse(req.body)));
+  app.post(`${P}/articles/bulk-action`, async (req) => articles.bulkAction(ctx, actorOf(req), ArticleBulkActionInput.parse(req.body)));
+  app.post(`${P}/articles/bulk`, async (req) => articles.createArticles(ctx, actorOf(req), ArticleBulkCreateInput.parse(req.body)));
   app.get(`${P}/articles/:id`, async (req) => articles.getArticle(ctx, actorOf(req), Id.parse(req.params).id));
   app.patch(`${P}/articles/:id`, async (req) => articles.patchArticle(ctx, actorOf(req), Id.parse(req.params).id, ArticlePatchInput.parse(req.body)));
   app.put(`${P}/articles/:id/content`, async (req) => articles.saveContent(ctx, actorOf(req), Id.parse(req.params).id, ArticleContentInput.parse(req.body)));
@@ -258,6 +281,34 @@ export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Pro
   });
   app.post(`${P}/ai/run`, async (req, reply) => runAi(ctx, actorOf(req), req, reply));
   app.post(`${P}/ai/preview`, async (req) => previewPrompt(ctx, actorOf(req), req.body));
+
+  // ---------- AI tự động (chạy nền)
+  app.post(`${P}/ai/jobs`, async (req) => auto.createJobs(ctx, actorOf(req), AiJobCreateInput.parse(req.body)));
+  app.get(`${P}/ai/jobs`, async (req) => {
+    const q = z.object({ projectId: z.string().max(64).optional(), articleId: z.string().max(64).optional() }).parse(req.query);
+    return auto.listJobs(ctx, actorOf(req), q);
+  });
+  app.post(`${P}/ai/jobs/:id/cancel`, async (req) => {
+    auto.cancelJob(ctx, actorOf(req), Id.parse(req.params).id);
+    return { ok: true };
+  });
+  app.post(`${P}/ai/jobs/:id/retry`, async (req) => {
+    auto.retryJob(ctx, actorOf(req), Id.parse(req.params).id);
+    return { ok: true };
+  });
+  app.post(`${P}/ai/batches/:id/cancel`, async (req) => {
+    auto.cancelBatch(ctx, actorOf(req), Id.parse(req.params).id);
+    return { ok: true };
+  });
+  app.post(`${P}/ai/batches/:id/resume`, async (req) => {
+    auto.resumeBatch(ctx, actorOf(req), Id.parse(req.params).id);
+    return { ok: true };
+  });
+  app.get(`${P}/ai/auto-settings`, async (req) => {
+    actorOf(req);
+    return auto.getAutoSettings(ctx);
+  });
+  app.put(`${P}/ai/auto-settings`, async (req) => auto.saveAutoSettings(ctx, actorOf(req), req.body));
   app.get(`${P}/ai/usage`, async (req) => {
     const q = z.object({ by: z.enum(['user', 'project', 'model']).default('project'), from: z.coerce.number(), to: z.coerce.number() }).parse(req.query);
     return usageReport(ctx, actorOf(req), q.by, q.from, q.to);

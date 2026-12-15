@@ -7,6 +7,8 @@ import { api } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { ArticleTable } from '../components/ArticleTable.tsx';
 import { NewArticleButton } from '../components/NewArticle.tsx';
+import { ContentPlanButton } from '../components/ContentPlan.tsx';
+import { AiJobsBanner } from '../components/AiJobs.tsx';
 import { Empty, Input, Loading, PageHeader, Select } from '../components/ui.tsx';
 
 export default function Articles() {
@@ -20,7 +22,16 @@ export default function Articles() {
   const q = useQuery({ queryKey: ['articles', params.toString()], queryFn: () => api.get<ArticleListItemDto[]>(`/articles?${params}`) });
   return (
     <div>
-      <PageHeader title={t('Bài viết')} actions={<NewArticleButton />} />
+      <PageHeader
+        title={t('Bài viết')}
+        actions={
+          <>
+            <ContentPlanButton projectId={f.projectId || undefined} />
+            <NewArticleButton />
+          </>
+        }
+      />
+      <AiJobsBanner projectId={f.projectId || undefined} />
       <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_200px_240px_auto]">
         <Input placeholder={t('Tìm theo tiêu đề, từ khóa…')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         <Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>

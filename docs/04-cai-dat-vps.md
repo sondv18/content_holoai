@@ -1,6 +1,6 @@
 # 04 · Cài đặt trên VPS (Docker + Caddy)
 
-Chạy Content HoloAI trên một máy chủ riêng có tên miền, HTTPS tự động. Cả đội đăng nhập qua trình duyệt.
+Chạy HOLO Content trên một máy chủ riêng có tên miền, HTTPS tự động. Cả đội đăng nhập qua trình duyệt.
 
 ## Cần chuẩn bị
 

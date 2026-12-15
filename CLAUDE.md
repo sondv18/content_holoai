@@ -1,4 +1,4 @@
-# Content HoloAI — ghi chú cho Claude
+# HOLO Content — ghi chú cho Claude
 
 - Monorepo pnpm: `apps/server` (Fastify 5 + node:sqlite), `apps/web` (React 19 + Vite 7 + Tailwind 4 + TipTap 3), `packages/shared` (alias `@ch/shared`).
 - Node 26 portable trên máy dev: `export PATH="/d/ai_code/pos_local/.tools/node:$PATH"` (dạng `D:/` không chạy trong Git Bash).

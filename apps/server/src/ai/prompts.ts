@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Ghép ngữ cảnh gửi AI: Brand Kit + quy tắc + bài mẫu + brief + nhiệm vụ.
 // Ngân sách độ dài: cắt bài mẫu trước, không bao giờ cắt quy tắc.
-import { contentType, SCALE_LABELS, type AiTask, type Brief } from '@ch/shared';
+import { CONTENT_TYPES, contentType, SCALE_LABELS, type AiTask, type Brief } from '@ch/shared';
 import type { ResolvedBrand } from '../app/brand.ts';
 
 const SAMPLE_MAX_EACH = 6000;
@@ -102,6 +102,8 @@ export interface TaskInput {
   selection?: string;
   instruction?: string;
   samplesText?: string;
+  /** Cho plan */
+  plan?: { count: number; contentType?: string; projectInfo: string; existing: string[] };
 }
 
 /** Trả { user, json } cho từng nhiệm vụ. */
@@ -134,6 +136,18 @@ export function taskPrompt(t: TaskInput): { user: string; json: boolean } {
         json: false,
         user: `${a ? `# Bối cảnh bài viết\nTiêu đề: ${a.title}${a.primaryKeyword ? `\nTừ khóa chính: ${a.primaryKeyword}` : ''}\n\n` : ''}# Đoạn cần sửa\n${t.selection?.trim()}\n\n# Yêu cầu\n${t.instruction?.trim() || 'Viết lại cho hay hơn.'}\n\nChỉ trả về đoạn đã viết lại (Markdown nếu đoạn gốc có tiêu đề/danh sách), không giải thích, không thêm dấu ngoặc kép bao quanh.`,
       };
+    case 'fix':
+      return {
+        json: false,
+        user: `# Bài viết (Markdown)
+${clip(t.selection?.trim() ?? '', ARTICLE_MAX)}
+
+# Lỗi cần sửa
+${t.instruction?.trim()}
+
+# Nhiệm vụ
+Sửa đúng các lỗi trên (bỏ từ cấm, thêm câu bắt buộc, viết đúng thuật ngữ…), giữ nguyên phần còn lại, giữ cấu trúc Markdown và giọng văn. Trả về CHỈ toàn bộ bài đã sửa bằng Markdown, không giải thích.`,
+      };
     case 'meta':
       return {
         json: true,
@@ -144,6 +158,32 @@ export function taskPrompt(t: TaskInput): { user: string; json: boolean } {
         json: true,
         user: `# Bài cần kiểm tra\nTiêu đề: ${a!.title}\n\n${clip(a!.text.trim(), ARTICLE_MAX)}\n\n# Nhiệm vụ\nBạn là biên tập viên khó tính. Đối chiếu bài với giọng văn, quy tắc bắt buộc, thuật ngữ và brief ở trên. Tìm câu lệch giọng, vi phạm quy tắc, sai thuật ngữ, thông tin có vẻ bịa, lỗi chính tả. Trả về JSON đúng dạng:\n{"score": số 0-100 mức phù hợp giọng thương hiệu, "summary": "nhận xét chung 1-2 câu", "issues": [{"quote": "trích nguyên văn câu có vấn đề", "problem": "vấn đề", "suggestion": "câu đề xuất sửa"}]}\nTối đa 15 vấn đề, quan trọng nhất trước. Không có vấn đề thì issues là [].\n\n# Brief\n${briefBlock(a!)}`,
       };
+    case 'plan': {
+      const p = t.plan!;
+      const types = (p.contentType ? CONTENT_TYPES.filter((c) => c.id === p.contentType) : CONTENT_TYPES).map((c) => `- ${c.id}: ${c.name} (~${c.words} chữ)`).join('\n');
+      const existing = p.existing.length ? p.existing.map((x) => `- ${x}`).join('\n') : '(chưa có)';
+      return {
+        json: true,
+        user: `# Dự án
+${p.projectInfo}
+
+# Yêu cầu, mong muốn, từ khóa của người lập kế hoạch
+${t.instruction?.trim() || '(không có: tự đề xuất dựa trên thương hiệu và dự án ở trên)'}
+
+# Loại nội dung được dùng (ghi đúng mã)
+${types}
+
+# Bài đã có trong dự án (KHÔNG đề xuất trùng hoặc gần trùng)
+${existing}
+
+# Nhiệm vụ
+Bạn là chuyên gia chiến lược nội dung và SEO. Phân tích yêu cầu trên: xác định các nhóm chủ đề (pillar / topic cluster), ý định tìm kiếm của người đọc, hành trình từ tìm hiểu đến mua. Đề xuất ĐÚNG ${p.count} bài cần viết, phủ đều các nhóm chủ đề, không trùng ý nhau, sắp theo thứ tự nên viết trước.
+Mỗi bài có: tiêu đề hấp dẫn (chứa từ khóa chính một cách tự nhiên), 1 từ khóa chính, 3-6 từ khóa phụ / từ khóa dài liên quan, loại nội dung, ý định tìm kiếm (một trong: thông tin, so sánh, mua hàng, điều hướng), nhóm chủ đề, góc tiếp cận 1-2 câu, mục tiêu bài 1 câu, độ ưu tiên 1-3 (1 = cao nhất).
+Từ khóa viết như người dùng thật gõ tìm kiếm, tiếng Việt có dấu. KHÔNG bịa số liệu lượt tìm kiếm hay độ khó.
+Trả về JSON đúng dạng:
+{"summary": "phân tích ngắn 2-4 câu: các nhóm chủ đề và chiến lược", "articles": [{"title": "...", "primaryKeyword": "...", "secondaryKeywords": ["..."], "contentType": "mã loại nội dung", "intent": "thông tin", "pillar": "tên nhóm chủ đề", "angle": "...", "goal": "...", "priority": 1}]}`,
+      };
+    }
     case 'brand_from_samples':
       return {
         json: true,

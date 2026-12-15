@@ -1,4 +1,4 @@
-# Content HoloAI — Tài liệu dự án
+# HOLO Content — Tài liệu dự án
 
 Phần mềm quản lý và sản xuất nội dung có AI hỗ trợ cho copywriter và agency. Chạy được trên máy (trình duyệt, không cần cài cơ sở dữ liệu) hoặc trên VPS gắn tên miền.
 
@@ -13,8 +13,8 @@ Phần mềm quản lý và sản xuất nội dung có AI hỗ trợ cho copywr
 
 | Câu hỏi | Chốt |
 |---|---|
-| Tên sản phẩm | Content HoloAI |
-| Giấy phép | GPL-3.0, mã nguồn mở như POS HoloAI |
+| Tên sản phẩm | HOLO Content |
+| Giấy phép | GPL-3.0, mã nguồn mở như HOLO POS |
 | Phân cấp | Công ty → Dự án (chưa có cấp Chiến dịch) |
 | Khách hàng duyệt bài | Để sau 1.0 |
 | Nhà cung cấp AI | OpenAI, Gemini, và loại tương thích OpenAI (Ollama, OpenRouter…) |

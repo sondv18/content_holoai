@@ -1,4 +1,4 @@
-# 01 · Mô tả sản phẩm — Content HoloAI
+# 01 · Mô tả sản phẩm — HOLO Content
 
 > Tên tạm, có thể đổi. Phần mềm quản lý và sản xuất nội dung có AI hỗ trợ, dành cho copywriter, agency và đội content nội bộ.
 
@@ -23,7 +23,7 @@ Copywriter và agency thường viết cho nhiều công ty hoặc dự án cùn
 5. **Chọn AI và tự nhập key:** OpenAI, Google Gemini, có thể mở rộng sang Claude hoặc AI chạy trên máy (Ollama). Key được mã hóa và nằm trên server, nhân viên không thấy key.
 6. **Phân quyền theo công ty và dự án:** nhân sự chỉ thấy những dự án được giao.
 
-## 3. Hai cách chạy (giống POS HoloAI)
+## 3. Hai cách chạy (giống HOLO POS)
 
 | | Chạy trên máy (local) | Chạy trên VPS (server) |
 |---|---|---|

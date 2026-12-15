@@ -64,7 +64,7 @@ export function App() {
     return (
       <div className="flex h-full items-center justify-center p-8 text-center">
         <div>
-          <div className="text-lg font-semibold">{t('Không kết nối được máy chủ Content HoloAI')}</div>
+          <div className="text-lg font-semibold">{t('Không kết nối được máy chủ HOLO Content')}</div>
           <button className="mt-4 rounded bg-brand-600 px-4 py-2 text-white" onClick={() => void load()}>
             {t('Thử lại')}
           </button>

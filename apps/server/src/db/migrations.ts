@@ -206,4 +206,37 @@ CREATE TABLE audit_log (
 CREATE INDEX idx_audit_time ON audit_log(created_at);
 `,
   },
+  {
+    // Các model khác người viết được chọn (ngoài model chính + model nhanh), mảng JSON.
+    name: '0002_ai_provider_models',
+    sql: `ALTER TABLE ai_providers ADD COLUMN models_json TEXT NOT NULL DEFAULT '[]';`,
+  },
+  {
+    // AI tự động: hàng đợi việc chạy nền trên máy chủ (lập dàn ý → viết → sửa lỗi → meta).
+    name: '0003_ai_jobs',
+    sql: `
+CREATE TABLE ai_jobs (
+  id TEXT PRIMARY KEY,
+  batch_id TEXT NOT NULL,
+  article_id TEXT NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+  project_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  provider_id TEXT,
+  model TEXT,
+  until TEXT NOT NULL,
+  status TEXT NOT NULL,
+  stage TEXT,
+  progress TEXT,
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  started_at INTEGER,
+  finished_at INTEGER,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX idx_ai_jobs_status ON ai_jobs(status, created_at);
+CREATE INDEX idx_ai_jobs_article ON ai_jobs(article_id, created_at);
+CREATE INDEX idx_ai_jobs_user ON ai_jobs(user_id, created_at);
+ALTER TABLE articles ADD COLUMN ai_auto INTEGER NOT NULL DEFAULT 0;
+`,
+  },
 ];

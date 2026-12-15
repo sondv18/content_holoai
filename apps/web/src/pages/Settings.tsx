@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, KeyRound } from 'lucide-react';
-import { AI_PROVIDER_KINDS, ROLE_LABELS, type AiProviderDto, type AiProviderKind, type UsageRowDto, type UserDto } from '@ch/shared';
+import { Bot, KeyRound, X } from 'lucide-react';
+import { AI_PRESETS, AI_PROVIDER_KINDS, ROLE_LABELS, type AiProviderDto, type AiProviderKind, type UsageRowDto, type UserDto } from '@ch/shared';
 import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { fmtAgo, fmtNum, fmtUsd, monthStartMs } from '../lib/format.ts';
 import { toast, useApp } from '../lib/store.ts';
+import { Appearance } from '../components/Appearance.tsx';
+import { useAutoSettings } from '../components/AiJobs.tsx';
 import { Badge, Button, Card, Empty, Field, Input, Loading, Modal, PageHeader, Select, Tabs } from '../components/ui.tsx';
 
-type Tab = 'ai' | 'users' | 'usage' | 'account';
+type Tab = 'ai' | 'users' | 'usage' | 'appearance' | 'account';
 
 export default function Settings() {
   const isAdmin = useApp((s) => s.isAdmin)();
-  const [tab, setTab] = useState<Tab>(isAdmin ? 'ai' : 'account');
+  // Giữ tab trên địa chỉ (?tab=): đổi ngôn ngữ vẽ lại cả ứng dụng nhưng vẫn ở đúng tab
+  const [sp, setSp] = useSearchParams();
   const items: { id: Tab; label: string }[] = [
     ...(isAdmin
       ? [
@@ -22,8 +26,11 @@ export default function Settings() {
         ]
       : []),
     { id: 'usage', label: t('Chi phí AI') },
+    { id: 'appearance', label: t('Giao diện & ngôn ngữ') },
     { id: 'account', label: t('Tài khoản') },
   ];
+  const tab: Tab = items.find((i) => i.id === sp.get('tab'))?.id ?? (isAdmin ? 'ai' : 'account');
+  const setTab = (v: Tab) => setSp({ tab: v }, { replace: true });
   return (
     <div>
       <PageHeader title={t('Cài đặt')} />
@@ -31,12 +38,51 @@ export default function Settings() {
       {tab === 'ai' && <AiProviders />}
       {tab === 'users' && <Users />}
       {tab === 'usage' && <Usage />}
+      {tab === 'appearance' && <Appearance />}
       {tab === 'account' && <Account />}
     </div>
   );
 }
 
 // ---------- AI
+/** Giới hạn AI tự động (chạy nền): số bài mỗi người mỗi ngày, số bài viết cùng lúc. */
+function AutoSettingsCard() {
+  const qc = useQueryClient();
+  const q = useAutoSettings();
+  const [f, setF] = useState<{ dailyLimit: number; concurrency: number } | null>(null);
+  const v = f ?? q.data;
+  if (!v) return null;
+  const save = async () => {
+    try {
+      await api.put('/ai/auto-settings', v);
+      await qc.invalidateQueries({ queryKey: ['ai-auto-settings'] });
+      setF(null);
+      toast(t('Đã lưu'));
+    } catch (e) {
+      toast(errMsg(e), 'error');
+    }
+  };
+  return (
+    <Card title={t('AI tự động')} actions={f && <Button onClick={save}>{t('Lưu')}</Button>}>
+      <p className="mb-3 text-sm text-slate-500">{t('AI viết bài chạy nền trên máy chủ (từ Lập kế hoạch hoặc nút Viết tự động đến hết). Giới hạn để kiểm soát chi phí; quản trị không bị giới hạn.')}</p>
+      <div className="flex flex-wrap gap-4">
+        <Field label={t('Tối đa bài mỗi người mỗi ngày (0 = không giới hạn)')} className="w-72">
+          <Input type="number" min={0} max={1000} value={v.dailyLimit} onChange={(e) => setF({ ...v, dailyLimit: Math.max(0, Math.min(1000, Number(e.target.value) || 0)) })} />
+        </Field>
+        <Field label={t('Số bài AI viết cùng lúc')} className="w-56">
+          <Select value={v.concurrency} onChange={(e) => setF({ ...v, concurrency: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+    </Card>
+  );
+}
+
 function AiProviders() {
   const q = useQuery({ queryKey: ['providers'], queryFn: () => api.get<AiProviderDto[]>('/ai/providers') });
   const [edit, setEdit] = useState<AiProviderDto | 'new' | null>(null);
@@ -63,11 +109,12 @@ function AiProviders() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">
-                    {p.name} {p.isDefault && <Badge color="brand">{t('Mặc định')}</Badge>} {!p.enabled && <Badge>{t('Đang tắt')}</Badge>}
+                    {p.name} {p.isDefault && <Badge color="brand">{t('Mặc định')}</Badge>} {!p.enabled && <Badge>{t('Đang tắt')}</Badge>} {p.enabled && !p.usable && <Badge color="amber">{t('Chưa có key')}</Badge>}
                   </div>
                   <div className="text-xs text-slate-500">
                     {AI_PROVIDER_KINDS.find((k) => k.id === p.kind)?.label} · {p.defaultModel}
                     {p.fastModel && ` · ${t('model nhanh')}: ${p.fastModel}`}
+                    {p.extraModels.length > 0 && ` · ${t('+{n} model khác', { n: p.extraModels.length })}`}
                   </div>
                 </div>
                 <span className="flex items-center gap-1 font-mono text-xs text-slate-500">
@@ -78,6 +125,7 @@ function AiProviders() {
           </div>
         )}
       </Card>
+      <AutoSettingsCard />
       {edit && <ProviderDialog p={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </div>
   );
@@ -92,6 +140,7 @@ function ProviderDialog({ p, onClose }: { p: AiProviderDto | null; onClose: () =
     baseUrl: p?.baseUrl ?? '',
     defaultModel: p?.defaultModel ?? '',
     fastModel: p?.fastModel ?? '',
+    extraModels: p?.extraModels ?? [],
     enabled: p?.enabled ?? true,
     isDefault: p?.isDefault ?? !p,
     priceIn: p?.priceIn ?? 0,
@@ -101,7 +150,14 @@ function ProviderDialog({ p, onClose }: { p: AiProviderDto | null; onClose: () =
   const [testing, setTesting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState('');
+  const [extra, setExtra] = useState('');
+  const addExtra = (m: string) => {
+    const v = m.trim();
+    if (v && !f.extraModels.includes(v)) setF((x) => ({ ...x, extraModels: [...x.extraModels, v] }));
+    setExtra('');
+  };
   const kindDef = AI_PROVIDER_KINDS.find((k) => k.id === f.kind)!;
+  const keyHintText = AI_PRESETS.find((x) => x.name === f.name)?.hint ?? kindDef.hint;
   const showBase = f.kind === 'openai_compatible' || !!f.baseUrl;
 
   const fetchModels = async (tryModel?: string) => {
@@ -171,7 +227,7 @@ function ProviderDialog({ p, onClose }: { p: AiProviderDto | null; onClose: () =
           <Button variant="ghost" onClick={onClose}>
             {t('Hủy')}
           </Button>
-          <Button onClick={save} loading={busy} disabled={!f.name.trim() || !f.defaultModel.trim() || (!p && f.kind !== 'openai_compatible' && !f.apiKey)}>
+          <Button onClick={save} loading={busy} disabled={!f.name.trim() || !f.defaultModel.trim()}>
             {t('Lưu')}
           </Button>
         </>
@@ -199,7 +255,7 @@ function ProviderDialog({ p, onClose }: { p: AiProviderDto | null; onClose: () =
             <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
           </Field>
         </div>
-        <Field label="API key" hint={t(kindDef.hint)}>
+        <Field label="API key" hint={t(keyHintText)}>
           <Input type="password" autoComplete="off" value={f.apiKey} onChange={(e) => setF({ ...f, apiKey: e.target.value })} placeholder={p?.keyHint ? t('Đang dùng {k} — để trống nếu không đổi', { k: p.keyHint }) : ''} />
         </Field>
         {showBase ? (
@@ -220,6 +276,57 @@ function ProviderDialog({ p, onClose }: { p: AiProviderDto | null; onClose: () =
             {modelInput('fastModel')}
           </Field>
         </div>
+        <Field
+          label={t('Model khác cho người viết chọn')}
+          hint={t('Người viết chọn được model chính, model nhanh và các model ở đây khi viết bài. Chi phí ước tính dùng chung giá bên dưới.')}
+        >
+          {f.extraModels.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {f.extraModels.map((m) => (
+                <span key={m} className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-brand-800">
+                  {m}
+                  <button
+                    type="button"
+                    className="rounded-full p-0.5 hover:bg-brand-100"
+                    onClick={() => setF((x) => ({ ...x, extraModels: x.extraModels.filter((y) => y !== m) }))}
+                    aria-label={t('Bỏ')}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Input
+              list="models-extra"
+              value={extra}
+              onChange={(e) => {
+                const v = e.target.value;
+                // Chọn từ danh sách gợi ý thì thêm luôn
+                if (models.includes(v)) addExtra(v);
+                else setExtra(v);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addExtra(extra);
+                }
+              }}
+              placeholder={models.length ? t('Chọn hoặc gõ tên model rồi Enter') : t('Bấm "Lấy danh sách model" hoặc gõ tên')}
+            />
+            <Button variant="outline" onClick={() => addExtra(extra)} disabled={!extra.trim()}>
+              {t('Thêm')}
+            </Button>
+          </div>
+          <datalist id="models-extra">
+            {models
+              .filter((m) => m !== f.defaultModel && m !== f.fastModel && !f.extraModels.includes(m))
+              .map((m) => (
+                <option key={m} value={m} />
+              ))}
+          </datalist>
+        </Field>
         {f.defaultModel && (
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => fetchModels(f.defaultModel)} loading={testing}>

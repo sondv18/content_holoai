@@ -14,7 +14,7 @@ Trình duyệt (React)  ──HTTP/JSON + SSE──►  Server Fastify (Node.js)
 - **Chế độ `local`:** server nghe ở `127.0.0.1`, được bật bằng chương trình khởi động trên Windows (biểu tượng khay hệ thống, giống POS).
 - **Chế độ `server`:** chạy trong Docker, Caddy đứng trước làm HTTPS và gắn tên miền.
 
-### Công nghệ (dùng lại bộ khung của POS HoloAI)
+### Công nghệ (dùng lại bộ khung của HOLO POS)
 
 | Phần | Công nghệ | Ghi chú |
 |---|---|---|

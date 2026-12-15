@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Cài Content HoloAI lên VPS Ubuntu/Debian (Docker + Caddy HTTPS). Chạy bằng quyền root:
+# Cài HOLO Content lên VPS Ubuntu/Debian (Docker + Caddy HTTPS). Chạy bằng quyền root:
 #   curl -fsSL https://raw.githubusercontent.com/sondv18/content_holoai/main/deploy/install.sh -o install.sh
 #   sudo bash install.sh
 # Chạy lại lệnh này bất cứ lúc nào để cập nhật lên bản mới (dữ liệu và .env được giữ nguyên).
@@ -20,7 +20,7 @@ mkdir -p "$DIR" && cd "$DIR"
 if [ ! -f .env ]; then
   DOMAIN=${CH_DOMAIN:-}
   if [ -z "$DOMAIN" ]; then
-    read -rp "Tên miền cho Content HoloAI (đã trỏ bản ghi A về IP máy này), vd. content.congty.vn: " DOMAIN
+    read -rp "Tên miền cho HOLO Content (đã trỏ bản ghi A về IP máy này), vd. content.congty.vn: " DOMAIN
   fi
   DOMAIN=$(echo "$DOMAIN" | sed -E 's#^https?://##; s#/.*$##' | tr 'A-Z' 'a-z')
   [ -n "$DOMAIN" ] || { echo "Chưa nhập tên miền"; exit 1; }

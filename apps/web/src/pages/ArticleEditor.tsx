@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, CircleStop, Copy, Download, Eye, History, ListChecks, Sparkles, Wand2 } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Bot, Check, CircleStop, Copy, Download, Eye, History, ListChecks, Sparkles, Wand2 } from 'lucide-react';
 import {
+  ACCEPTABLE_STATUSES,
   ARTICLE_STEPS,
   CONTENT_TYPES,
   contentType,
@@ -14,6 +15,7 @@ import {
   docToMarkdown,
   docToPlain,
   mdToHtml,
+  type AiJobDto,
   type AiProviderDto,
   type AiTask,
   type ArticleDto,
@@ -26,6 +28,8 @@ import {
 } from '@ch/shared';
 import { api, ApiError, download, errMsg } from '../lib/api.ts';
 import { runAi, type AiDone, type AiRunParams } from '../lib/ai.ts';
+import { AiPicker, useCurrentAi, useProviders } from '../components/AiPicker.tsx';
+import { jobLabel, startAiJobs, useAiJobs } from '../components/AiJobs.tsx';
 import { t } from '../lib/i18n.ts';
 import { fmtAgo, fmtDateTime, fmtNum } from '../lib/format.ts';
 import { toast } from '../lib/store.ts';
@@ -35,9 +39,23 @@ import { Badge, Button, Card, Empty, Field, Input, Loading, Modal, Select, Statu
 export default function ArticleEditor() {
   const { id = '' } = useParams();
   const q = useQuery({ queryKey: ['article', id], queryFn: () => api.get<ArticleDto>(`/articles/${id}`), staleTime: Infinity });
+  const jobs = useAiJobs({ articleId: id });
+  const active = jobs.data?.find((j) => ['queued', 'running', 'paused'].includes(j.status)) ?? null;
+  const failed = !active && jobs.data?.[0]?.status === 'failed' ? jobs.data[0] : null;
+  // AI chạy nền xong: tải lại bài rồi mở lại trình soạn thảo với nội dung mới
+  const wasActive = useRef(false);
+  const { refetch } = q;
+  useEffect(() => {
+    if (active) wasActive.current = true;
+    else if (wasActive.current) {
+      wasActive.current = false;
+      void refetch();
+    }
+  }, [active, refetch]);
   if (q.error) return <div className="p-6">{<Empty title={errMsg(q.error)} />}</div>;
   if (!q.data) return <Loading />;
-  return <Workspace key={id} initial={q.data} />;
+  if (active) return <AutoRunView a={q.data} job={active} />;
+  return <Workspace key={`${id}:${q.data.revision}`} initial={q.data} failedJob={failed} />;
 }
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'conflict' | 'error';
@@ -50,14 +68,13 @@ interface AiRun {
   model?: string;
 }
 
-function Workspace({ initial }: { initial: ArticleDto }) {
+function Workspace({ initial, failedJob }: { initial: ArticleDto; failedJob: AiJobDto | null }) {
   const qc = useQueryClient();
   const [a, setA] = useState(initial);
   const [step, setStepState] = useState<ArticleStep>((initial.step as ArticleStep) || 'brief');
   const [save, setSave] = useState<SaveState>('saved');
   const [savedAt, setSavedAt] = useState(initial.updatedAt);
   const [words, setWords] = useState(initial.wordCount);
-  const [providerId, setProviderId] = useState('');
   const [ai, setAi] = useState<AiRun | null>(null);
   const [preview, setPreview] = useState<{ system: string; user: string } | null>(null);
   const revision = useRef(initial.revision);
@@ -68,8 +85,10 @@ function Workspace({ initial }: { initial: ArticleDto }) {
 
   const canWrite = a.can.includes('write');
   const canAi = a.can.includes('use_ai');
-  const providers = useQuery({ queryKey: ['providers'], queryFn: () => api.get<AiProviderDto[]>('/ai/providers') });
-  const activeProviders = (providers.data ?? []).filter((p) => p.enabled);
+  const providers = useProviders();
+  const [autoOn, setAutoOn] = useState(() => localStorage.getItem('ch.aiAuto') === '1');
+  const [outlineKey, setOutlineKey] = useState(0);
+  const activeProviders = (providers.data ?? []).filter((p) => p.enabled && p.usable);
 
   // ---------- lưu nội dung
   const saveNow = useCallback(
@@ -156,14 +175,17 @@ function Workspace({ initial }: { initial: ArticleDto }) {
     setAi(run);
     try {
       const d = await runAi(
-        { ...params, articleId: a.id, providerId: providerId || undefined },
+        { ...params, articleId: a.id },
         (full) => {
           run.text = full;
           setAi({ ...run });
           onText?.(full);
         },
         abort.signal,
-        (info) => (run.model = info.model),
+        (info) => {
+          run.model = `${info.provider} · ${info.model}`;
+          setAi({ ...run });
+        },
       );
       return d;
     } catch (e: any) {
@@ -232,6 +254,49 @@ function Workspace({ initial }: { initial: ArticleDto }) {
     }
   };
 
+  // ---------- AI tự động: sang bước nào thì AI chạy luôn bước đó (nếu bước đó còn trống)
+  const autoRan = useRef(new Set<string>());
+  useEffect(() => {
+    if (!autoOn || !canAi || !canWrite || ai) return;
+    if (step === 'outline' && !a.outline.trim() && !autoRan.current.has('outline')) {
+      autoRan.current.add('outline');
+      void (async () => {
+        const d = await stream({ task: 'outline' }, 'Lập dàn ý');
+        if (d && (await patch({ outline: d.text.trim() }))) setOutlineKey((k) => k + 1);
+      })();
+    } else if (step === 'write' && editor && !docText(editor.getJSON() as DocNode).trim() && !autoRan.current.has('write')) {
+      autoRan.current.add('write');
+      void streamIntoEditor({ task: 'write_all' }, 'Viết cả bài', 'replace');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, autoOn, editor, canAi, canWrite]);
+  const toggleAuto = (v: boolean) => {
+    setAutoOn(v);
+    try {
+      localStorage.setItem('ch.aiAuto', v ? '1' : '0');
+    } catch {
+      /* bỏ qua */
+    }
+  };
+  const runToEnd = async () => {
+    if (!confirm(t('AI sẽ tự làm tiếp các bước còn lại trên máy chủ (dàn ý, viết, sửa lỗi quy tắc, meta) rồi để Chờ duyệt. Trong lúc AI viết, bài bị khóa sửa. Tiếp tục?'))) return;
+    if (save === 'dirty' && !(await saveNow())) return;
+    try {
+      await startAiJobs([a.id], 'draft');
+      await qc.invalidateQueries({ queryKey: ['ai-jobs'] });
+    } catch (e) {
+      toast(errMsg(e), 'error');
+    }
+  };
+  const jobAct = async (url: string) => {
+    try {
+      await api.post(url, {});
+      await qc.invalidateQueries({ queryKey: ['ai-jobs'] });
+    } catch (e) {
+      toast(errMsg(e), 'error');
+    }
+  };
+
   const ct = contentType(a.contentType);
   const target = a.brief.targetWords || ct.words;
   const editorMode = step === 'write' || step === 'check' || step === 'export';
@@ -247,6 +312,23 @@ function Workspace({ initial }: { initial: ArticleDto }) {
           <StatusBadge status={a.status} />
           <SaveIndicator state={save} at={savedAt} onRetry={() => void saveNow()} />
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            {canAi && <AiPicker className={cx(ai && 'pointer-events-none opacity-60')} />}
+            {canAi && canWrite && (
+              <>
+                <label
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-violet-200 px-2 py-1.5 text-sm text-violet-900 hover:bg-violet-50"
+                  title={t('Bật: sang bước Dàn ý / Viết bài mà bước đó còn trống thì AI tự chạy luôn. Lưu trên máy này.')}
+                >
+                  <input type="checkbox" checked={autoOn} onChange={(e) => toggleAuto(e.target.checked)} />
+                  {t('AI tự động')}
+                </label>
+                {['idea', 'drafting', 'changes_requested'].includes(a.status) && (
+                <Button size="sm" variant="ai" disabled={!!ai} onClick={runToEnd} title={t('AI làm nốt các bước còn lại trên máy chủ, đóng trang vẫn chạy')}>
+                  <Bot size={14} /> {t('Viết tự động đến hết')}
+                </Button>
+                )}
+              </>
+            )}
             <StatusActions a={a} onChange={(x) => setA((cur) => ({ ...x, doc: cur.doc, revision: cur.revision }))} beforeSubmit={() => (save === 'dirty' ? saveNow() : Promise.resolve(true))} />
           </div>
         </div>
@@ -275,6 +357,22 @@ function Workspace({ initial }: { initial: ArticleDto }) {
         </nav>
       </div>
 
+      {a.status === 'accepted' && (
+        <div className="flex items-center gap-2 bg-teal-50 px-4 py-2 text-sm text-teal-900">
+          <BadgeCheck size={16} /> {canWrite ? t('Bài đã nghiệm thu. Bạn là Quản lý dự án nên vẫn sửa được; người khác chỉ xem.') : t('Bài đã nghiệm thu: chỉ Quản lý dự án mới sửa được.')}
+        </div>
+      )}
+      {failedJob && (
+        <div className="flex flex-wrap items-center gap-3 bg-red-50 px-4 py-2 text-sm text-red-800">
+          <Bot size={16} /> {t('AI tự động bị lỗi')}: {failedJob.error}
+          <Button size="xs" variant="outline" onClick={() => jobAct(`/ai/jobs/${failedJob.id}/retry`)}>
+            {t('Thử lại')}
+          </Button>
+          <Button size="xs" variant="ghost" onClick={() => jobAct(`/ai/jobs/${failedJob.id}/cancel`)}>
+            {t('Ẩn')}
+          </Button>
+        </div>
+      )}
       {save === 'conflict' && (
         <div className="flex items-center gap-3 bg-amber-100 px-4 py-2 text-sm text-amber-900">
           {t('Bài đã được sửa ở nơi khác (tab khác hoặc người khác). Thay đổi mới nhất ở đây chưa được lưu.')}
@@ -289,7 +387,7 @@ function Workspace({ initial }: { initial: ArticleDto }) {
           <BriefStep a={a} canWrite={canWrite} canAi={canAi} patch={patch} stream={stream} ai={ai} onNext={() => setStep('outline')} onPreview={showPrompt} />
         )}
         {step === 'outline' && (
-          <OutlineStep a={a} canWrite={canWrite} canAi={canAi} patch={patch} stream={stream} ai={ai} onNext={() => setStep('write')} onPreview={showPrompt} />
+          <OutlineStep key={outlineKey} a={a} canWrite={canWrite} canAi={canAi} patch={patch} stream={stream} ai={ai} onNext={() => setStep('write')} onPreview={showPrompt} />
         )}
         <div className={cx('grid min-h-full gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_380px]', !editorMode && 'hidden')}>
           <div className="min-w-0">
@@ -321,7 +419,7 @@ function Workspace({ initial }: { initial: ArticleDto }) {
           </div>
           <aside className="min-w-0 space-y-4">
             {(canAi || ai) && (
-              <AiStatus ai={ai} providers={activeProviders} providerId={providerId} setProviderId={setProviderId} />
+              <AiStatus ai={ai} providers={activeProviders} />
             )}
             {rewrite && (
               <Card title={<span className="flex items-center gap-2"><Wand2 size={16} className="text-violet-600" />{t(rewrite.label)}</span>}>
@@ -397,7 +495,8 @@ function SaveIndicator({ state, at, onRetry }: { state: SaveState; at: number; o
   );
 }
 
-function AiStatus({ ai, providers, providerId, setProviderId }: { ai: AiRun | null; providers: AiProviderDto[]; providerId: string; setProviderId: (v: string) => void }) {
+function AiStatus({ ai, providers }: { ai: AiRun | null; providers: AiProviderDto[] }) {
+  const cur = useCurrentAi();
   if (!ai && providers.length === 0)
     return (
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -408,26 +507,25 @@ function AiStatus({ ai, providers, providerId, setProviderId }: { ai: AiRun | nu
     <div className={cx('rounded-xl border p-3', ai ? 'border-violet-300 bg-violet-50' : 'border-slate-200 bg-white')}>
       {ai ? (
         <div className="flex items-center gap-2 text-sm">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-violet-600 border-t-transparent" />
-          <span className="min-w-0 flex-1 truncate font-medium text-violet-900">
-            {t(ai.label)}… <span className="font-normal text-violet-700">{fmtNum(countWords(ai.text))} {t('chữ')}</span>
+          <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-violet-600 border-t-transparent" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium text-violet-900">
+              {t(ai.label)}… <span className="font-normal text-violet-700">{fmtNum(countWords(ai.text))} {t('chữ')}</span>
+            </span>
+            {ai.model && <span className="block truncate text-xs text-violet-700">{ai.model}</span>}
           </span>
           <Button size="xs" variant="outline" onClick={() => ai.abort.abort()}>
             <CircleStop size={14} /> {t('Dừng')}
           </Button>
         </div>
       ) : (
-        <label className="flex items-center gap-2 text-sm">
-          <Sparkles size={16} className="text-violet-600" />
-          <span className="text-slate-600">{t('AI')}:</span>
-          <Select className="h-8" value={providerId} onChange={(e) => setProviderId(e.target.value)}>
-            {providers.map((p) => (
-              <option key={p.id} value={p.isDefault ? '' : p.id}>
-                {p.name} · {p.defaultModel}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <div className="flex items-center gap-2 text-sm text-slate-600">
+          <Sparkles size={16} className="shrink-0 text-violet-600" />
+          <span className="min-w-0 flex-1 truncate">
+            {t('AI viết bài')}: <b className="text-slate-900">{cur?.label}</b>
+            {cur?.auto && <span className="text-slate-500"> ({t('tự động')})</span>}
+          </span>
+        </div>
       )}
     </div>
   );
@@ -472,16 +570,25 @@ function BriefStep({
     .map((l) => /^\s*\d+[.)]\s+(.+)$/.exec(l)?.[1]?.replace(/\*\*/g, '').replace(/^["“]|["”]$/g, '').trim())
     .filter((x): x is string => !!x);
 
-  const field = (k: keyof Brief, label: string, ph: string, rows = 2) => (
+  const field = (k: keyof Brief, label: string, ph: string, rows = 3) => (
     <Field label={t(label)}>
       <Textarea rows={rows} disabled={!canWrite} value={String(b[k] ?? '')} placeholder={t(ph)} onChange={(e) => saveBrief({ [k]: e.target.value })} onBlur={commit} />
     </Field>
   );
+  const activeUsers = (users.data ?? []).filter((u) => u.active);
 
+  // Bố cục gọn để thấy hết trên một màn hình: các ô ngắn xếp hàng ngang, ô dài chia cột.
   return (
-    <div className="mx-auto grid max-w-6xl gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <Card title={t('Định hướng bài viết')}>
-        <div className="grid gap-3 sm:grid-cols-2">
+    <div className="mx-auto grid max-w-[1400px] gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <Card
+        title={t('Định hướng bài viết')}
+        actions={
+          <Button size="sm" onClick={onNext}>
+            {t('Sang bước Dàn ý')} <ArrowRight size={16} />
+          </Button>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.2fr_0.6fr_1fr_1.4fr]">
           <Field label={t('Loại nội dung')}>
             <Select
               disabled={!canWrite}
@@ -499,29 +606,31 @@ function BriefStep({
               ))}
             </Select>
           </Field>
-          <Field label={t('Độ dài mục tiêu (chữ)')}>
+          <Field label={t('Độ dài (chữ)')}>
             <Input type="number" min={0} disabled={!canWrite} value={b.targetWords} onChange={(e) => saveBrief({ targetWords: Number(e.target.value) || 0 })} onBlur={commit} />
           </Field>
           <Field label={t('Từ khóa chính')}>
             <Input disabled={!canWrite} value={kw} onChange={(e) => setKw(e.target.value)} onBlur={commit} />
           </Field>
-          <Field label={t('Từ khóa phụ')} hint={t('Cách nhau dấu phẩy')}>
+          <Field label={t('Từ khóa phụ (cách nhau dấu phẩy)')}>
             <Input disabled={!canWrite} value={b.secondaryKeywords} onChange={(e) => saveBrief({ secondaryKeywords: e.target.value })} onBlur={commit} />
           </Field>
         </div>
-        <div className="mt-3 grid gap-3">
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
           {field('goal', 'Mục tiêu bài viết', 'vd. Giúp người đọc hiểu cách chọn máy lọc nước, dẫn về trang sản phẩm')}
           {field('audience', 'Người đọc của bài này', 'Để trống nếu giống chân dung khách hàng trong Brand Kit')}
           {field('angle', 'Góc tiếp cận', 'vd. So sánh 3 công nghệ lọc, kể từ trải nghiệm một gia đình')}
-          {field('mustInclude', 'Ý bắt buộc phải có', 'Mỗi ý một dòng', 3)}
-          {field('notes', 'Ghi chú thêm', 'Thông tin sản phẩm, số liệu thật, khuyến mãi…', 3)}
+        </div>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {field('mustInclude', 'Ý bắt buộc phải có', 'Mỗi ý một dòng', 4)}
+          {field('notes', 'Ghi chú thêm', 'Thông tin sản phẩm, số liệu thật, khuyến mãi…', 4)}
         </div>
         {canAssign && (
           <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-3">
             <Field label={t('Người viết')}>
               <Select value={a.assigneeId ?? ''} onChange={(e) => void patch({ assigneeId: e.target.value || null }, false)}>
                 <option value="">—</option>
-                {(users.data ?? []).filter((u) => u.active).map((u) => (
+                {activeUsers.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.fullName}
                   </option>
@@ -531,7 +640,7 @@ function BriefStep({
             <Field label={t('Người duyệt')}>
               <Select value={a.reviewerId ?? ''} onChange={(e) => void patch({ reviewerId: e.target.value || null }, false)}>
                 <option value="">—</option>
-                {(users.data ?? []).filter((u) => u.active).map((u) => (
+                {activeUsers.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.fullName}
                   </option>
@@ -543,13 +652,8 @@ function BriefStep({
             </Field>
           </div>
         )}
-        <div className="mt-4 flex justify-end">
-          <Button onClick={onNext}>
-            {t('Sang bước Dàn ý')} <ArrowRight size={16} />
-          </Button>
-        </div>
       </Card>
-      <aside className="space-y-4">
+      <aside className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-13rem)] lg:self-start lg:overflow-y-auto">
         {canAi && (
           <Card
             title={t('Gợi ý tiêu đề & góc tiếp cận')}
@@ -663,7 +767,7 @@ function OutlineStep({
           value={o}
           onChange={(e) => setO(e.target.value)}
           onBlur={() => dirty && void patch({ outline: o })}
-          placeholder={'# Tiêu đề bài\n## Mục 1\n- ý chính\n## Mục 2\n### Mục con\n- ý chính'}
+          placeholder={t('# Tiêu đề bài\n## Mục 1\n- ý chính\n## Mục 2\n### Mục con\n- ý chính')}
         />
         <p className="mt-2 text-xs text-slate-500">{t('Dùng # cho tiêu đề, ## cho mục chính, ### cho mục con, - cho ý chính.')}</p>
       </Card>
@@ -1131,11 +1235,115 @@ function StatusActions({ a, onChange, beforeSubmit }: { a: ArticleDto; onChange:
           {t('Đánh dấu đã giao')}
         </Button>
       )}
+      {ACCEPTABLE_STATUSES.includes(s) && can('accept') && (
+        <Button size="sm" variant="outline" loading={busy} onClick={() => confirm(t('Nghiệm thu bài này? Sau khi nghiệm thu chỉ Quản lý dự án mới sửa được.')) && go('accepted')}>
+          <BadgeCheck size={14} /> {t('Nghiệm thu')}
+        </Button>
+      )}
+      {s === 'accepted' && can('accept') && (
+        <Button size="sm" variant="ghost" loading={busy} onClick={() => go('delivered')}>
+          {t('Bỏ nghiệm thu')}
+        </Button>
+      )}
       {['delivered', 'approved'].includes(s) && can('write') && (
         <Button size="sm" variant="ghost" loading={busy} onClick={() => go('drafting')}>
           {t('Mở lại để sửa')}
         </Button>
       )}
     </>
+  );
+}
+
+// ---------- AI tự động đang viết bài này (chạy nền trên máy chủ): xem tiến độ, bài bị khóa sửa
+const AUTO_STAGES = [
+  { id: 'outline', label: 'Lập dàn ý' },
+  { id: 'write', label: 'Viết bài' },
+  { id: 'fix', label: 'Sửa lỗi quy tắc' },
+  { id: 'meta', label: 'Meta title & description' },
+  { id: 'finish', label: 'Gửi Chờ duyệt' },
+] as const;
+
+function AutoRunView({ a: initial, job }: { a: ArticleDto; job: AiJobDto }) {
+  const qc = useQueryClient();
+  const live = useQuery({ queryKey: ['article-live', initial.id], queryFn: () => api.get<ArticleDto>(`/articles/${initial.id}`), refetchInterval: 3000, initialData: initial });
+  const a = live.data;
+  const stages = job.until === 'outline' ? AUTO_STAGES.slice(0, 1) : AUTO_STAGES;
+  const cur = stages.findIndex((s) => s.id === job.stage);
+  const act = async (url: string) => {
+    try {
+      await api.post(url, {});
+      await qc.invalidateQueries({ queryKey: ['ai-jobs'] });
+    } catch (e) {
+      toast(errMsg(e), 'error');
+    }
+  };
+  const hasText = docText(a.doc).trim().length > 0;
+  return (
+    <div className="flex h-full flex-col">
+      <div className="border-b border-slate-200 bg-white px-4 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={`/projects/${a.projectId}`} className="truncate text-sm text-brand-700 hover:underline">
+            ← {a.companyName} / {a.projectName}
+          </Link>
+          <StatusBadge status={a.status} />
+        </div>
+        <div className="mt-1 text-xl font-bold text-slate-900">{a.title}</div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <Card title={hasText ? t('Bài AI đang viết') : t('Dàn ý')}>
+            {hasText ? (
+              <div className="prose-ch" dangerouslySetInnerHTML={{ __html: docToHtml(a.doc) }} />
+            ) : a.outline.trim() ? (
+              <div className="prose-ch text-sm" dangerouslySetInnerHTML={{ __html: mdToHtml(a.outline) }} />
+            ) : (
+              <div className="text-sm text-slate-400">{t('AI đang chuẩn bị…')}</div>
+            )}
+          </Card>
+          <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
+            <Card
+              title={
+                <span className="flex items-center gap-2">
+                  <Bot size={18} className="text-violet-600" />
+                  {job.status === 'paused' ? t('AI tự động tạm dừng') : job.status === 'queued' ? t('Đang chờ đến lượt AI viết') : t('AI đang tự động viết bài này')}
+                </span>
+              }
+            >
+              <ol className="space-y-2">
+                {stages.map((s, i) => {
+                  const done = cur > i;
+                  const now = cur === i && job.status === 'running';
+                  return (
+                    <li key={s.id} className={cx('flex items-center gap-2 text-sm', done ? 'text-emerald-700' : now ? 'font-semibold text-violet-900' : 'text-slate-400')}>
+                      {done ? (
+                        <Check size={16} />
+                      ) : now ? (
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-violet-600 border-t-transparent" />
+                      ) : (
+                        <span className="h-4 w-4 rounded-full border-2 border-slate-200" />
+                      )}
+                      {t(s.label)}
+                      {now && job.progress && ['write', 'fix'].includes(s.id) && <span className="font-normal text-violet-700">· {jobLabel(job)}</span>}
+                    </li>
+                  );
+                })}
+              </ol>
+              {job.status === 'paused' && job.error && <div className="mt-3 rounded bg-amber-50 p-2 text-sm text-amber-900">{job.error}</div>}
+              <p className="mt-3 text-xs text-slate-500">{t('AI chạy trên máy chủ: đóng trang vẫn tiếp tục. Trong lúc AI viết, bài bị khóa sửa; xong sẽ tự mở lại trình soạn thảo.')}</p>
+              <div className="mt-3 flex gap-2">
+                {job.status === 'paused' && (
+                  <Button size="sm" onClick={() => act(`/ai/jobs/${job.id}/retry`)}>
+                    {t('Chạy tiếp')}
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => confirm(t('Dừng AI? Phần đã viết vẫn được giữ.')) && act(`/ai/jobs/${job.id}/cancel`)}>
+                  <CircleStop size={14} /> {t('Dừng')}
+                </Button>
+              </div>
+            </Card>
+          </aside>
+        </div>
+      </div>
+    </div>
   );
 }

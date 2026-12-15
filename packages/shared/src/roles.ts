@@ -29,10 +29,11 @@ export type ProjectAction =
   | 'comment'
   | 'export'
   | 'manage_members'
-  | 'view_cost';
+  | 'view_cost'
+  | 'accept'; // nghiệm thu: sau khi nghiệm thu chỉ quản lý mới sửa / xóa được bài
 
 const MATRIX: Record<MemberRole, ProjectAction[]> = {
-  manager: ['view', 'edit_brand', 'create_article', 'write', 'use_ai', 'review', 'comment', 'export', 'manage_members', 'view_cost'],
+  manager: ['view', 'edit_brand', 'create_article', 'write', 'use_ai', 'review', 'comment', 'export', 'manage_members', 'view_cost', 'accept'],
   editor: ['view', 'edit_brand', 'create_article', 'write', 'use_ai', 'review', 'comment', 'export'],
   writer: ['view', 'write', 'use_ai', 'comment', 'export'],
   viewer: ['view', 'comment', 'export'],

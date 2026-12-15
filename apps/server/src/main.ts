@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Db, LATEST_SCHEMA } from './db/database.ts';
 import { backupOptions, createBackup, scheduleDailyBackup } from './core/backup.ts';
+import { seedAiPresets } from './ai/providers.ts';
 import { AppContext, type ServerOptions } from './core/context.ts';
 import { loadMasterKey } from './core/crypto.ts';
 import { randomToken } from './core/ids.ts';
@@ -107,6 +108,8 @@ async function main(): Promise<void> {
     allowPrivateAi: server ? process.env.CH_ALLOW_PRIVATE_AI === '1' : true,
   });
 
+  seedAiPresets(ctx);
+
   const lan = !server && process.env.CH_ALLOW_LAN === '1';
   const host = server ? (process.env.CH_HOST ?? '0.0.0.0') : lan ? '0.0.0.0' : '127.0.0.1';
   let port = Number(process.env.CH_PORT ?? 47900);
@@ -119,10 +122,10 @@ async function main(): Promise<void> {
   fs.writeFileSync(path.join(dataDir, 'server.port'), String(port));
 
   if (server) {
-    console.log(`Content HoloAI ${VERSION} (máy chủ) lắng nghe ${host}:${port}, tên miền: ${server.allowedHosts.join(', ')} (dữ liệu: ${dataDir})`);
+    console.log(`HOLO Content ${VERSION} (máy chủ) lắng nghe ${host}:${port}, tên miền: ${server.allowedHosts.join(', ')} (dữ liệu: ${dataDir})`);
     if (!isSetupDone(ctx)) console.log(`>>> Mã khởi tạo lần đầu: ${server.setupToken}`);
   } else {
-    console.log(`Content HoloAI ${VERSION} đang chạy tại http://127.0.0.1:${port} (dữ liệu: ${dataDir})`);
+    console.log(`HOLO Content ${VERSION} đang chạy tại http://127.0.0.1:${port} (dữ liệu: ${dataDir})`);
   }
 
   const backupTimer = scheduleDailyBackup(ctx, backup, (msg, err) => (err ? app.log.error(err, msg) : app.log.info(msg)));

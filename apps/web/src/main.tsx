@@ -7,6 +7,9 @@ import './index.css';
 import { App } from './App.tsx';
 import { ApiError } from './lib/api.ts';
 import { useApp } from './lib/store.ts';
+import { applyTheme } from './lib/theme.ts';
+
+applyTheme();
 
 const qc = new QueryClient({
   defaultOptions: {

@@ -125,10 +125,13 @@ describe('API', () => {
         baseUrl: fake.url,
         defaultModel: 'fake-large',
         fastModel: 'fake-mini',
+        extraModels: ['fake-xl', 'fake-mini'],
         priceIn: 1,
         priceOut: 4,
       });
       expect(p.keyHint).toBe('sk-…3456');
+      expect(p.extraModels).toEqual(['fake-xl']);
+      expect(p.models).toEqual(['fake-large', 'fake-mini', 'fake-xl']);
       expect(JSON.stringify(p)).not.toContain('sk-test-123456');
       const row = t.ctx.db.get<any>('SELECT key_enc FROM ai_providers WHERE id = ?', p.id);
       expect(row.key_enc).not.toContain('sk-test');
@@ -151,6 +154,12 @@ describe('API', () => {
       expect(sys).toContain('Viết "iPhone"');
       expect(fake.calls[0].messages[1].content).toContain('## Tiêu chí');
 
+      // Người viết chọn model cụ thể: chỉ trong danh sách quản trị cho phép
+      const xl = sseEvents((await owner.req('POST', '/ai/run', { task: 'outline', articleId, providerId: p.id, model: 'fake-xl' })).body);
+      expect(xl[0]).toMatchObject({ type: 'start', provider: 'Fake', model: 'fake-xl' });
+      const notAllowed = await owner.req('POST', '/ai/run', { task: 'outline', articleId, providerId: p.id, model: 'fake-ultra' });
+      expect(notAllowed.statusCode).toBe(422);
+
       const meta = sseEvents((await owner.req('POST', '/ai/run', { task: 'meta', articleId })).body).find((e) => e.type === 'done');
       expect(meta.model).toBe('fake-mini');
       expect(meta.json.metaTitle).toBe('Máy lọc nước: cách chọn');
@@ -158,6 +167,7 @@ describe('API', () => {
       const usage = await owner.ok('GET', `/ai/usage?by=model&from=0&to=${Date.now() + 1000}`);
       const large = usage.find((u: any) => u.key === 'fake-large');
       expect(large.calls).toBe(1);
+      expect(usage.find((u: any) => u.key === 'fake-xl').calls).toBe(1);
       expect(large.cost).toBeCloseTo((120 * 1 + 30 * 4) / 1e6, 10);
 
       // Key sai → lỗi rõ ràng qua SSE

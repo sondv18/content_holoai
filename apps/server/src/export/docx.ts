@@ -134,7 +134,7 @@ export async function docToDocx(doc: DocNode, meta: DocxMeta, withMeta: boolean)
     }));
 
   const d = new Document({
-    creator: 'Content HoloAI',
+    creator: 'HOLO Content',
     title: meta.title,
     styles: {
       default: { document: { run: { font: FONT, size: 24 } } },

@@ -1,4 +1,4 @@
-# Content HoloAI
+# HOLO Content
 
 Phần mềm quản lý và sản xuất nội dung có AI cho copywriter và agency. Mỗi công ty (khách hàng) và dự án có giọng văn, bài mẫu, quy tắc riêng; AI viết theo đúng các quy định đó. Chạy trên máy qua trình duyệt (không cần cài cơ sở dữ liệu) hoặc trên VPS gắn tên miền.
 

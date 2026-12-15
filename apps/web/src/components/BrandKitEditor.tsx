@@ -15,6 +15,7 @@ import {
 } from '@ch/shared';
 import { api, errMsg } from '../lib/api.ts';
 import { runAi } from '../lib/ai.ts';
+import { AiPicker } from './AiPicker.tsx';
 import { t } from '../lib/i18n.ts';
 import { toast } from '../lib/store.ts';
 import { Badge, Button, Card, Field, Input, Loading, Modal, Scale, Select, Textarea, cx } from './ui.tsx';
@@ -183,9 +184,12 @@ function BrandFromSamples({ b, onClose, onApply }: { b: BrandBundleDto; onClose:
             <Button onClick={apply}>{t('Dùng kết quả này')}</Button>
           </>
         ) : (
-          <Button variant="ai" onClick={go} loading={busy}>
-            <Sparkles size={14} /> {t('Phân tích')}
-          </Button>
+          <>
+            <AiPicker className="mr-auto" />
+            <Button variant="ai" onClick={go} loading={busy}>
+              <Sparkles size={14} /> {t('Phân tích')}
+            </Button>
+          </>
         )
       }
     >

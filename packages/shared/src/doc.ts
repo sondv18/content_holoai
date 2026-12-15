@@ -257,3 +257,73 @@ export function docHeadings(doc: DocNode | null | undefined): { level: number; t
   if (doc) walk(doc);
   return out;
 }
+
+// ---------- Markdown -> JSON TipTap (máy chủ tự viết bài, không qua trình soạn thảo)
+
+function inlineDoc(s: string): DocNode[] {
+  const out: DocNode[] = [];
+  const re = /\*\*([^*]+)\*\*|__([^_]+)__|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(?<![*\w])\*([^*\s][^*]*)\*(?!\*)|(?<!\w)_([^_\s][^_]*)_(?!\w)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  const text = (t: string, marks?: DocMark[]) => t && out.push(marks ? { type: 'text', text: t, marks } : { type: 'text', text: t });
+  while ((m = re.exec(s))) {
+    text(s.slice(last, m.index));
+    if (m[1] ?? m[2]) text((m[1] ?? m[2])!, [{ type: 'bold' }]);
+    else if (m[3]) text(m[3], [{ type: 'code' }]);
+    else if (m[4]) text(m[4], [{ type: 'link', attrs: { href: m[5] } }]);
+    else if (m[6] ?? m[7]) text((m[6] ?? m[7])!, [{ type: 'italic' }]);
+    last = m.index + m[0].length;
+  }
+  text(s.slice(last));
+  return out;
+}
+
+function paraDoc(lines: string[]): DocNode {
+  const content: DocNode[] = [];
+  lines.forEach((l, i) => {
+    if (i) content.push({ type: 'hardBreak' });
+    content.push(...inlineDoc(l));
+  });
+  return content.length ? { type: 'paragraph', content } : { type: 'paragraph' };
+}
+
+export function mdToDoc(md: string): DocNode {
+  const blocks: DocNode[] = [];
+  let para: string[] = [];
+  let list: { type: 'bulletList' | 'orderedList'; items: string[] } | null = null;
+  let quote: string[] = [];
+  const flush = () => {
+    if (para.length) blocks.push(paraDoc(para));
+    para = [];
+    if (list) blocks.push({ type: list.type, content: list.items.map((i) => ({ type: 'listItem', content: [paraDoc([i])] })) });
+    list = null;
+    if (quote.length) blocks.push({ type: 'blockquote', content: [paraDoc(quote)] });
+    quote = [];
+  };
+  for (const raw of md.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trimEnd();
+    if (/^```/.test(line)) continue;
+    let m: RegExpExecArray | null;
+    if (!line.trim()) flush();
+    else if ((m = /^(#{1,6})\s+(.*)$/.exec(line))) {
+      flush();
+      blocks.push({ type: 'heading', attrs: { level: Math.min(m[1]!.length, 4) }, content: inlineDoc(m[2]!.replace(/\s*#+\s*$/, '')) });
+    } else if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
+      flush();
+      blocks.push({ type: 'horizontalRule' });
+    } else if ((m = /^\s*([-*+•]|\d+[.)])\s+(.*)$/.exec(line))) {
+      const type = /\d/.test(m[1]!) ? 'orderedList' : 'bulletList';
+      if (para.length || quote.length || (list && list.type !== type)) flush();
+      list ??= { type, items: [] };
+      list.items.push(m[2]!);
+    } else if ((m = /^>\s?(.*)$/.exec(line))) {
+      if (para.length || list) flush();
+      quote.push(m[1]!);
+    } else {
+      if (list || quote.length) flush();
+      para.push(line.trim());
+    }
+  }
+  flush();
+  return { type: 'doc', content: blocks.length ? blocks : [{ type: 'paragraph' }] };
+}

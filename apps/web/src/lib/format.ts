@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { getLang } from './i18n.ts';
 
-const loc = () => (getLang() === 'en' ? 'en-US' : 'vi-VN');
+export const loc = () => (getLang() === 'en' ? 'en-US' : 'vi-VN');
 
 export const fmtNum = (n: number) => new Intl.NumberFormat(loc()).format(n);
 export const fmtUsd = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: n < 1 ? 4 : 2 }).format(n);

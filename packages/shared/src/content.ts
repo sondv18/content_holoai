@@ -53,7 +53,7 @@ export const CONTENT_TYPES: ContentTypeDef[] = [
 
 export const contentType = (id: string): ContentTypeDef => CONTENT_TYPES.find((c) => c.id === id) ?? CONTENT_TYPES[0]!;
 
-export type ArticleStatus = 'idea' | 'drafting' | 'in_review' | 'changes_requested' | 'approved' | 'delivered' | 'archived';
+export type ArticleStatus = 'idea' | 'drafting' | 'in_review' | 'changes_requested' | 'approved' | 'delivered' | 'accepted' | 'archived';
 
 export const ARTICLE_STATUSES: { id: ArticleStatus; label: string; color: string }[] = [
   { id: 'idea', label: 'Ý tưởng', color: 'slate' },
@@ -62,8 +62,12 @@ export const ARTICLE_STATUSES: { id: ArticleStatus; label: string; color: string
   { id: 'changes_requested', label: 'Cần sửa', color: 'red' },
   { id: 'approved', label: 'Đã duyệt', color: 'emerald' },
   { id: 'delivered', label: 'Đã giao', color: 'violet' },
+  { id: 'accepted', label: 'Đã nghiệm thu', color: 'teal' },
   { id: 'archived', label: 'Lưu trữ', color: 'slate' },
 ];
+
+/** Trạng thái được nghiệm thu (bài đã viết xong). */
+export const ACCEPTABLE_STATUSES: ArticleStatus[] = ['in_review', 'approved', 'delivered'];
 
 export const statusLabel = (s: string) => ARTICLE_STATUSES.find((x) => x.id === s)?.label ?? s;
 

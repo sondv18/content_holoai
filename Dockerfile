@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Content HoloAI — bản máy chủ (VPS). Xem docs/04-cai-dat-vps.md
+# HOLO Content — bản máy chủ (VPS). Xem docs/04-cai-dat-vps.md
 # Build:  docker build -t content-holoai .
 FROM node:26-bookworm-slim AS build
 WORKDIR /src

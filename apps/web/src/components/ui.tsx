@@ -95,7 +95,7 @@ export function PageHeader({ title, subtitle, actions, back }: { title: ReactNod
   );
 }
 
-export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean | 'xl' }) {
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -105,7 +105,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cx('w-full rounded-xl bg-white shadow-xl', wide ? 'max-w-4xl' : 'max-w-lg')} role="dialog" aria-modal="true">
+      <div className={cx('w-full rounded-xl bg-white shadow-xl', wide === 'xl' ? 'max-w-6xl' : wide ? 'max-w-4xl' : 'max-w-lg')} role="dialog" aria-modal="true">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
           <button className="rounded p-1 text-slate-500 hover:bg-slate-100" onClick={onClose} aria-label={t('Đóng')}>
@@ -145,6 +145,7 @@ const BADGE: Record<string, string> = {
   red: 'bg-red-100 text-red-800',
   emerald: 'bg-emerald-100 text-emerald-800',
   violet: 'bg-violet-100 text-violet-800',
+  teal: 'bg-teal-100 text-teal-800',
   brand: 'bg-brand-100 text-brand-800',
 };
 

@@ -1,15 +1,36 @@
 @import 'tailwindcss';
 
-@theme {
+/* Màu brand-* đi theo màu chủ đạo người dùng chọn (lib/theme.ts đặt --accent-raw-* lúc chạy). */
+@theme inline {
   --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-800: #3730a3;
-  --color-brand-900: #312e81;
+  --color-brand-50: var(--accent-raw-50);
+  --color-brand-100: var(--accent-raw-100);
+  --color-brand-200: var(--accent-raw-200);
+  --color-brand-500: var(--accent-raw-500);
+  --color-brand-600: var(--accent-raw-600);
+  --color-brand-700: var(--accent-raw-700);
+  --color-brand-800: var(--accent-raw-800);
+  --color-brand-900: var(--accent-raw-900);
+  --color-menu-950: var(--menu-950);
+  --color-menu-900: var(--menu-900);
+  --color-menu-800: var(--menu-800);
+  --color-menu-700: var(--menu-700);
+}
+
+/* Giá trị mặc định (Chàm) khi chưa chạy applyTheme */
+:root {
+  --accent-raw-50: #eef2ff;
+  --accent-raw-100: #e0e7ff;
+  --accent-raw-200: #c7d2fe;
+  --accent-raw-500: #6366f1;
+  --accent-raw-600: #4f46e5;
+  --accent-raw-700: #4338ca;
+  --accent-raw-800: #3730a3;
+  --accent-raw-900: #312e81;
+  --menu-950: #1d1b4d;
+  --menu-900: #312e81;
+  --menu-800: #3730a3;
+  --menu-700: #4338ca;
 }
 
 html,

@@ -10,6 +10,7 @@ import type { Actor, AppContext } from '../core/context.ts';
 import { AppError } from '../core/errors.ts';
 import { resolveSession } from '../app/auth.ts';
 import { registerRoutes } from './routes.ts';
+import { startAutoWriter } from '../ai/auto.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -121,6 +122,10 @@ export async function buildApp(ctx: AppContext, opts: BuildOptions = {}): Promis
   });
 
   await registerRoutes(app, ctx);
+
+  // AI tự động chạy nền: bắt đầu khi máy chủ sẵn sàng, dừng (giữ phần đã viết) khi tắt
+  const writer = startAutoWriter(ctx, (msg, err) => (err ? app.log.error(err, msg) : app.log.info(msg)));
+  app.addHook('onClose', async () => writer.stop());
 
   const webDir = ctx.opts.webDir;
   if (webDir && fs.existsSync(path.join(webDir, 'index.html'))) {

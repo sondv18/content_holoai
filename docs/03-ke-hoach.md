@@ -1,7 +1,7 @@
 # 03 · Kế hoạch triển khai
 
 Nguyên tắc:
-- **Dùng lại bộ khung POS HoloAI**: monorepo, Fastify, SQLite, đăng nhập, i18n, giao diện, chương trình khởi động, bộ cài, Docker, CI. Phần khung này coi như có sẵn.
+- **Dùng lại bộ khung HOLO POS**: monorepo, Fastify, SQLite, đăng nhập, i18n, giao diện, chương trình khởi động, bộ cài, Docker, CI. Phần khung này coi như có sẵn.
 - **Mỗi giai đoạn kết thúc bằng một bản dùng được**, không làm dở dang nhiều phần cùng lúc.
 - Thời gian dưới đây là ước lượng cho **1 người làm chính có AI hỗ trợ viết mã**. Có thể co giãn tùy mức hoàn thiện mong muốn.
 

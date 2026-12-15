@@ -8,7 +8,7 @@ import { t } from '../lib/i18n.ts';
 import { fmtNum, fmtUsd, monthStartMs } from '../lib/format.ts';
 import { useApp } from '../lib/store.ts';
 import { ArticleTable } from '../components/ArticleTable.tsx';
-import { NewArticleButton } from '../components/NewArticle.tsx';
+import { Reports } from '../components/Reports.tsx';
 import { Card, Empty, Loading, PageHeader } from '../components/ui.tsx';
 
 interface Dash {
@@ -31,7 +31,7 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader title={t('Chào {name}', { name: me.fullName })} subtitle={t('Việc cần làm hôm nay')} actions={<NewArticleButton />} />
+      <PageHeader title={t('Chào {name}', { name: me.fullName })} subtitle={t('Việc cần làm hôm nay')} />
 
       {(noAi || noCompany) && isAdmin && (
         <Card className="mb-5 border-brand-200 bg-brand-50/50" title={t('Bắt đầu trong 3 bước')}>
@@ -50,11 +50,12 @@ export default function Dashboard() {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon={<FileText size={18} />} label={t('Đang viết')} value={fmtNum((d.byStatus.idea ?? 0) + (d.byStatus.drafting ?? 0) + (d.byStatus.changes_requested ?? 0))} />
         <Stat icon={<ClipboardCheck size={18} />} label={t('Chờ duyệt')} value={fmtNum(d.byStatus.in_review ?? 0)} />
-        <Stat icon={<Sparkles size={18} />} label={t('Đã duyệt / đã giao')} value={fmtNum((d.byStatus.approved ?? 0) + (d.byStatus.delivered ?? 0))} />
+        <Stat icon={<Sparkles size={18} />} label={t('Đã duyệt / giao / nghiệm thu')} value={fmtNum((d.byStatus.approved ?? 0) + (d.byStatus.delivered ?? 0) + (d.byStatus.accepted ?? 0))} />
         <Stat icon={<Bot size={18} />} label={t('AI tháng này')} value={`${fmtNum(d.usage.calls)} ${t('lượt')}`} sub={`${fmtNum(d.usage.tokens)} token · ${fmtUsd(d.usage.cost)}`} />
       </div>
 
       <div className="space-y-5">
+        <Reports />
         <section>
           <h2 className="mb-2 font-semibold text-slate-900">{t('Bài của tôi')}</h2>
           {d.mine.length ? <ArticleTable rows={d.mine} /> : <Empty title={t('Chưa có bài nào được giao cho bạn')} />}

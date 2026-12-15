@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Chạy một nhiệm vụ AI và truyền chữ về trình duyệt bằng SSE.
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { AiRunInput, BriefSchema, docText, EMPTY_DOC, isSystemAdmin, type DocNode, type UsageRowDto } from '@ch/shared';
+import { AiRunInput, BriefSchema, docText, EMPTY_DOC, isSystemAdmin, type AiTask, type DocNode, type UsageRowDto } from '@ch/shared';
 import type { Actor, AppContext } from '../core/context.ts';
 import type { Row } from '../db/database.ts';
 import { AppError, badRequest } from '../core/errors.ts';
@@ -11,9 +11,9 @@ import { getBundle, resolvedBrand } from '../app/brand.ts';
 import { requireCompany, requireProject } from '../app/access.ts';
 import { chat, extractJson } from './clients.ts';
 import { FAST_TASKS, systemPrompt, taskPrompt, type ArticleCtx } from './prompts.ts';
-import { resolveProvider } from './providers.ts';
+import { allowedModels, resolveProvider, type ResolvedProvider } from './providers.ts';
 
-interface Prepared {
+export interface Prepared {
   system: string;
   user: string;
   json: boolean;
@@ -21,7 +21,7 @@ interface Prepared {
   articleId: string | null;
 }
 
-function prepare(ctx: AppContext, actor: Actor, i: ReturnType<typeof AiRunInput.parse>): Prepared {
+export function prepare(ctx: AppContext, actor: Actor, i: ReturnType<typeof AiRunInput.parse>): Prepared {
   if (i.task === 'brand_from_samples') {
     if (!i.scope || !i.scopeId) throw badRequest('Thiếu phạm vi Brand Kit');
     if (i.scope === 'company') requireCompany(ctx, actor, i.scopeId, 'edit_brand');
@@ -40,9 +40,20 @@ function prepare(ctx: AppContext, actor: Actor, i: ReturnType<typeof AiRunInput.
       articleId: null,
     };
   }
+  if (i.task === 'plan') {
+    if (i.scope !== 'project' || !i.scopeId) throw badRequest('Chọn dự án để lập kế hoạch');
+    const { project: proj } = requireProject(ctx, actor, i.scopeId, 'use_ai');
+    const brand = resolvedBrand(ctx, proj.id);
+    const existing = ctx.db
+      .all<Row>("SELECT title, primary_keyword FROM articles WHERE project_id = ? AND status <> 'archived' ORDER BY created_at DESC LIMIT 150", proj.id)
+      .map((r) => (r.primary_keyword ? `${r.title} (từ khóa: ${r.primary_keyword})` : r.title));
+    const projectInfo = [`Tên: ${proj.name}`, proj.description && `Mô tả: ${proj.description}`, proj.goal && `Mục tiêu: ${proj.goal}`].filter(Boolean).join('\n');
+    const t = taskPrompt({ task: 'plan', instruction: i.instruction, plan: { count: i.count ?? 10, contentType: i.contentType || undefined, projectInfo, existing } });
+    return { system: systemPrompt(brand, null, { samples: false }), ...t, projectId: proj.id, articleId: null };
+  }
   if (!i.articleId) throw badRequest('Thiếu bài viết');
   const { row } = requireArticle(ctx, actor, i.articleId, 'use_ai');
-  if (['write_section', 'rewrite'].includes(i.task) && !i.selection?.trim()) throw badRequest('Chọn đoạn văn hoặc mục cần viết');
+  if (['write_section', 'rewrite', 'fix'].includes(i.task) && !i.selection?.trim()) throw badRequest('Chọn đoạn văn hoặc mục cần viết');
   const brand = resolvedBrand(ctx, row.project_id);
   const doc = row.doc_json ? (JSON.parse(row.doc_json) as DocNode) : EMPTY_DOC;
   const article: ArticleCtx = {
@@ -71,7 +82,9 @@ export async function runAi(ctx: AppContext, actor: Actor, req: FastifyRequest, 
   const i = AiRunInput.parse(req.body);
   const p = prepare(ctx, actor, i);
   const prov = resolveProvider(ctx, i.providerId);
-  const model = i.model?.trim() || (FAST_TASKS.includes(i.task) && prov.row.fast_model ? prov.row.fast_model : prov.row.default_model);
+  // Chọn model cụ thể: phải nằm trong danh sách quản trị cho phép (tránh tự ý dùng model đắt).
+  // Để trống = tự động: model chính, riêng bước phụ (gợi ý tiêu đề, meta) dùng model nhanh nếu có.
+  const model = pickModel(prov, i.task, i.model);
 
   const ac = new AbortController();
   reply.hijack();
@@ -117,26 +130,78 @@ export async function runAi(ctx: AppContext, actor: Actor, req: FastifyRequest, 
     }
   } finally {
     clearInterval(ping);
-    const cost = (usage.inputTokens / 1e6) * prov.row.price_in + (usage.outputTokens / 1e6) * prov.row.price_out;
-    ctx.db.run(
-      `INSERT INTO ai_usage(id, user_id, project_id, article_id, provider_id, provider_kind, model, task, input_tokens, output_tokens, cost, ok, error, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      uuidv7(),
-      actor.userId,
-      p.projectId,
-      p.articleId,
-      prov.row.id,
-      prov.row.kind,
-      model,
-      i.task,
-      usage.inputTokens,
-      usage.outputTokens,
-      cost,
-      ok ? 1 : 0,
-      error,
-      started,
-    );
+    logUsage(ctx, { userId: actor.userId, prov, model, task: i.task, p, usage, ok, error, started });
     res.end();
+  }
+}
+
+/** Model dùng cho một nhiệm vụ: model chọn phải được quản trị cho phép; trống = model chính, bước phụ dùng model nhanh. */
+export function pickModel(prov: ResolvedProvider, task: AiTask, picked?: string | null): string {
+  const m = picked?.trim();
+  if (m && !allowedModels(prov.row).includes(m)) throw badRequest('Model này chưa được quản trị cho phép dùng');
+  return m || (FAST_TASKS.includes(task) && prov.row.fast_model ? prov.row.fast_model : prov.row.default_model);
+}
+
+interface UsageLog {
+  userId: string;
+  prov: ResolvedProvider;
+  model: string;
+  task: string;
+  p: Pick<Prepared, 'projectId' | 'articleId'>;
+  usage: { inputTokens: number; outputTokens: number };
+  ok: boolean;
+  error: string | null;
+  started: number;
+}
+
+function logUsage(ctx: AppContext, u: UsageLog): void {
+  const cost = (u.usage.inputTokens / 1e6) * u.prov.row.price_in + (u.usage.outputTokens / 1e6) * u.prov.row.price_out;
+  ctx.db.run(
+    `INSERT INTO ai_usage(id, user_id, project_id, article_id, provider_id, provider_kind, model, task, input_tokens, output_tokens, cost, ok, error, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    uuidv7(),
+    u.userId,
+    u.p.projectId,
+    u.p.articleId,
+    u.prov.row.id,
+    u.prov.row.kind,
+    u.model,
+    u.task,
+    u.usage.inputTokens,
+    u.usage.outputTokens,
+    cost,
+    u.ok ? 1 : 0,
+    u.error,
+    u.started,
+  );
+}
+
+/** Gọi AI không qua trình duyệt (AI tự động chạy nền). Ghi thống kê như mọi lần gọi khác. */
+export async function callAi(
+  ctx: AppContext,
+  userId: string,
+  prov: ResolvedProvider,
+  model: string,
+  task: AiTask,
+  p: Prepared,
+  signal: AbortSignal,
+): Promise<{ text: string; json: any }> {
+  const started = ctx.now();
+  let usage = { inputTokens: 0, outputTokens: 0 };
+  let text = '';
+  try {
+    const r = await chat(prov.conn, { model, system: p.system, user: p.user, json: p.json, signal, onDelta: (d) => (text += d) });
+    text = r.text;
+    usage = r.usage;
+    if (!usage.inputTokens) usage.inputTokens = Math.ceil((p.system.length + p.user.length) / 4);
+    if (!usage.outputTokens) usage.outputTokens = Math.ceil(text.length / 4);
+    logUsage(ctx, { userId, prov, model, task: `auto:${task}`, p, usage, ok: true, error: null, started });
+    return { text, json: p.json ? extractJson(text) : null };
+  } catch (e: any) {
+    usage.outputTokens = Math.ceil(text.length / 4);
+    const error = e?.name === 'AbortError' || signal.aborted ? 'Đã dừng' : e instanceof AppError ? e.message : String(e?.message ?? e);
+    logUsage(ctx, { userId, prov, model, task: `auto:${task}`, p, usage, ok: false, error, started });
+    throw e;
   }
 }
 

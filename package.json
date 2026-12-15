@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Content HoloAI - quản lý và sản xuất nội dung có AI cho copywriter, agency: chạy trên máy hoặc trên VPS",
+  "description": "HOLO Content - quản lý và sản xuất nội dung có AI cho copywriter, agency: chạy trên máy hoặc trên VPS",
   "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@10.34.10",
   "engines": { "node": ">=26" },

@@ -10,6 +10,8 @@ import { ArticleTable } from '../components/ArticleTable.tsx';
 import { BrandKitEditor } from '../components/BrandKitEditor.tsx';
 import { MembersPanel } from '../components/MembersPanel.tsx';
 import { NewArticleButton } from '../components/NewArticle.tsx';
+import { ContentPlanButton } from '../components/ContentPlan.tsx';
+import { AiJobsBanner } from '../components/AiJobs.tsx';
 import { Badge, Button, Empty, Loading, PageHeader, Tabs, cx } from '../components/ui.tsx';
 import { ProjectDialog } from './Company.tsx';
 
@@ -44,6 +46,7 @@ export default function Project() {
                 {t('Sửa')}
               </Button>
             )}
+            {can('write') && can('use_ai') && <ContentPlanButton projectId={id} />}
             {can('write') && <NewArticleButton projectId={id} />}
           </>
         }
@@ -58,13 +61,16 @@ export default function Project() {
           { id: 'members', label: t('Thành viên') },
         ]}
       />
+      {(tab === 'articles' || tab === 'board') && <AiJobsBanner projectId={id} />}
       {tab === 'articles' &&
         (!arts.data ? (
           <Loading />
         ) : arts.data.length ? (
           <ArticleTable rows={arts.data} showProject={false} />
         ) : (
-          <Empty icon={<FileText size={32} />} title={t('Dự án chưa có bài viết')} />
+          <Empty icon={<FileText size={32} />} title={t('Dự án chưa có bài viết')}>
+            {can('write') && can('use_ai') && t('Bấm Lập kế hoạch bằng AI để AI đề xuất danh sách bài cần viết từ mong muốn và từ khóa của bạn.')}
+          </Empty>
         ))}
       {tab === 'board' && <Board rows={arts.data ?? []} />}
       {tab === 'brand' && (

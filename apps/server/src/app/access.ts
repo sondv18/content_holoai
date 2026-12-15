@@ -16,7 +16,7 @@ export function projectRole(ctx: AppContext, actor: Actor, project: { id: string
 }
 
 export function allowedActions(role: MemberRole): ProjectAction[] {
-  const all: ProjectAction[] = ['view', 'edit_brand', 'create_article', 'write', 'use_ai', 'review', 'comment', 'export', 'manage_members', 'view_cost'];
+  const all: ProjectAction[] = ['view', 'edit_brand', 'create_article', 'write', 'use_ai', 'review', 'comment', 'export', 'manage_members', 'view_cost', 'accept'];
   return all.filter((a) => roleAllows(role, a));
 }
 

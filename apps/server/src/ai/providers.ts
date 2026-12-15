@@ -7,9 +7,40 @@ import type { Row } from '../db/database.ts';
 import { AppError, badRequest, notFound } from '../core/errors.ts';
 import { decryptSecret, encryptSecret, keyHint } from '../core/crypto.ts';
 import { uuidv7 } from '../core/ids.ts';
-import { assertPublicUrl } from '../core/net.ts';
+import { assertPublicUrl, isPrivateIp } from '../core/net.ts';
+import { AI_PRESETS } from '@ch/shared';
 import { requireAdmin } from '../app/access.ts';
 import { baseUrlOf, chat, listModels, type ProviderConn } from './clients.ts';
+
+function extraOf(r: Row): string[] {
+  try {
+    const v = JSON.parse(r.models_json || '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Mọi model được phép chọn của một nhà cung cấp (model chính đứng đầu). */
+export function allowedModels(r: Row): string[] {
+  return [...new Set([r.default_model, r.fast_model, ...extraOf(r)].filter((x): x is string => !!x))];
+}
+
+/** AI chạy trong máy/mạng nội bộ (Ollama…) không cần key. */
+function isLocalUrl(u: string | null): boolean {
+  if (!u) return false;
+  try {
+    const h = new URL(u).hostname.replace(/^\[|\]$/g, '');
+    return h === 'localhost' || h === 'host.docker.internal' || h.endsWith('.local') || isPrivateIp(h);
+  } catch {
+    return false;
+  }
+}
+
+/** Dùng được để gọi AI: có key, hoặc AI nội bộ không cần key. */
+export function isUsable(r: Row): boolean {
+  return !!r.key_enc || (r.kind === 'openai_compatible' && isLocalUrl(r.base_url));
+}
 
 function dto(r: Row): AiProviderDto {
   return {
@@ -17,9 +48,12 @@ function dto(r: Row): AiProviderDto {
     kind: r.kind,
     name: r.name,
     keyHint: r.key_hint,
+    usable: isUsable(r),
     baseUrl: r.base_url,
     defaultModel: r.default_model,
     fastModel: r.fast_model,
+    extraModels: extraOf(r),
+    models: allowedModels(r),
     enabled: !!r.enabled,
     isDefault: !!r.is_default,
     priceIn: r.price_in,
@@ -34,7 +68,6 @@ export function listProviders(ctx: AppContext): AiProviderDto[] {
 
 export async function saveProvider(ctx: AppContext, actor: Actor, id: string | null, i: z.infer<typeof AiProviderInput>): Promise<AiProviderDto> {
   requireAdmin(actor);
-  if (i.kind !== 'openai_compatible' && !id && !i.apiKey) throw badRequest('Nhập API key');
   if (i.baseUrl) await assertPublicUrl(i.baseUrl, allowPrivate(ctx));
   const now = ctx.now();
   const pid = id ?? uuidv7();
@@ -78,6 +111,8 @@ export async function saveProvider(ctx: AppContext, actor: Actor, id: string | n
       );
       if (i.apiKey) ctx.db.run('UPDATE ai_providers SET key_enc = ?, key_hint = ? WHERE id = ?', encryptSecret(ctx.opts.masterKey, i.apiKey), keyHint(i.apiKey), id);
     }
+    const extra = [...new Set(i.extraModels)].filter((m) => m !== i.defaultModel && m !== i.fastModel);
+    ctx.db.run('UPDATE ai_providers SET models_json = ? WHERE id = ?', JSON.stringify(extra), pid);
     // Luôn có đúng một nhà cung cấp mặc định nếu còn nhà cung cấp đang bật
     if (!ctx.db.get('SELECT 1 FROM ai_providers WHERE is_default = 1 AND enabled = 1')) {
       ctx.db.run('UPDATE ai_providers SET is_default = 0');
@@ -109,10 +144,12 @@ export interface ResolvedProvider {
 
 /** Nhà cung cấp theo id, hoặc mặc định. Giải mã key ở đây, chỉ dùng trong server. */
 export function resolveProvider(ctx: AppContext, id?: string | null): ResolvedProvider {
+  // Tự động: AI mặc định nếu dùng được, không thì AI đầu tiên đã có key
   const row = id
     ? ctx.db.get<Row>('SELECT * FROM ai_providers WHERE id = ? AND enabled = 1', id)
-    : ctx.db.get<Row>('SELECT * FROM ai_providers WHERE enabled = 1 ORDER BY is_default DESC, created_at LIMIT 1');
+    : ctx.db.all<Row>('SELECT * FROM ai_providers WHERE enabled = 1 ORDER BY is_default DESC, name COLLATE NOCASE').find(isUsable);
   if (!row) throw new AppError(409, 'NO_AI_PROVIDER', 'Chưa cấu hình AI. Vào Cài đặt → AI để nhập key OpenAI hoặc Gemini');
+  if (!isUsable(row)) throw new AppError(409, 'AI_NO_KEY', `${row.name} chưa có API key. Quản trị vào Cài đặt → AI để nhập key`);
   let apiKey: string | null = null;
   if (row.key_enc) {
     try {
@@ -162,4 +199,36 @@ function resolveProviderAny(ctx: AppContext, id: string): ProviderConn {
     }
   }
   return { kind: row.kind, name: row.name, baseUrl: row.base_url, apiKey };
+}
+
+/**
+ * Thêm sẵn các AI mẫu (chưa có key) một lần duy nhất cho mỗi cơ sở dữ liệu.
+ * Bỏ qua AI cùng tên đã có. Quản trị chỉ cần nhập key; xóa AI nào không dùng.
+ */
+export function seedAiPresets(ctx: AppContext): number {
+  if (ctx.getMeta('ai_presets_seeded')) return 0;
+  const now = ctx.now();
+  let n = 0;
+  ctx.db.tx(() => {
+    for (const p of AI_PRESETS) {
+      if (ctx.db.get('SELECT 1 FROM ai_providers WHERE name = ? COLLATE NOCASE', p.name)) continue;
+      ctx.db.run(
+        `INSERT INTO ai_providers(id, kind, name, key_enc, key_hint, base_url, default_model, fast_model, enabled, is_default, price_in, price_out, models_json, created_at, updated_at)
+         VALUES (?,?,?,NULL,NULL,?,?,?,1,0,0,0,'[]',?,?)`,
+        uuidv7(),
+        p.kind,
+        p.name,
+        p.baseUrl,
+        p.defaultModel,
+        p.fastModel,
+        now + n,
+        now + n,
+      );
+      n++;
+    }
+    if (!ctx.db.get('SELECT 1 FROM ai_providers WHERE is_default = 1'))
+      ctx.db.run('UPDATE ai_providers SET is_default = 1 WHERE id = (SELECT id FROM ai_providers WHERE enabled = 1 ORDER BY created_at LIMIT 1)');
+    ctx.setMeta('ai_presets_seeded', String(now));
+  });
+  return n;
 }

@@ -15,6 +15,12 @@ interface AppState {
   setVersion: (v: string) => void;
   lang: Lang;
   setLang: (l: Lang) => void;
+  /** Bố cục menu trên máy tính: cột dọc bên trái (mặc định) hoặc thanh ngang trên cùng. Đổi qua setNavLayout() (lib/theme.ts). */
+  navLayout: 'vertical' | 'horizontal';
+  /** AI dùng để viết: '' = tự động (AI mặc định), hoặc 'providerId|model'. Lưu trên máy (lib/ai.ts setAiChoice). */
+  aiChoice: string;
+  setAiChoiceState: (v: string) => void;
+  setNavLayout: (v: 'vertical' | 'horizontal') => void;
   me: MeDto | null;
   setMe: (m: MeDto | null) => void;
   isAdmin: () => boolean;
@@ -38,6 +44,22 @@ export const useApp = create<AppState>((set, get) => ({
     }
   })(),
   setLang: (lang) => set({ lang }),
+  navLayout: (() => {
+    try {
+      return localStorage.getItem('ch.nav') === 'horizontal' ? 'horizontal' : 'vertical';
+    } catch {
+      return 'vertical';
+    }
+  })(),
+  setNavLayout: (navLayout) => set({ navLayout }),
+  aiChoice: (() => {
+    try {
+      return localStorage.getItem('ch.ai') ?? '';
+    } catch {
+      return '';
+    }
+  })(),
+  setAiChoiceState: (aiChoice) => set({ aiChoice }),
   me: null,
   setMe: (me) => set({ me }),
   isAdmin: () => !!get().me && isSystemAdmin(get().me!.role),
