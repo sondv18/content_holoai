@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState, type ReactNode } from 'react';
-import { Check, PanelLeft, PanelTop } from 'lucide-react';
+import { Check, Moon, PanelLeft, PanelTop, Sun } from 'lucide-react';
 import { LANGS } from '@ch/shared';
 import { setLang, t } from '../lib/i18n.ts';
 import { useApp } from '../lib/store.ts';
-import { ACCENTS, MENU_COLORS, getAccent, getMenu, menuShades, setAccent, setMenu, setNavLayout, type AccentKey, type MenuKey, type NavLayout } from '../lib/theme.ts';
+import { ACCENTS, MENU_COLORS, getAccent, getMenu, getMode, menuShades, setAccent, setMenu, setMode, setNavLayout, type AccentKey, type MenuKey, type NavLayout, type ThemeMode } from '../lib/theme.ts';
 import { Card, cx } from './ui.tsx';
 import { Flag } from './LangSwitch.tsx';
 
@@ -26,12 +26,17 @@ function Choice({ on, onClick, children, title }: { on: boolean; onClick: () => 
   );
 }
 
-/** Cài đặt > Giao diện: ngôn ngữ, menu ngang/dọc, màu chủ đạo, màu nền menu. Áp dụng ngay, lưu riêng trên máy này. */
+/** Cài đặt > Giao diện: ngôn ngữ, sáng/tối, menu ngang/dọc, màu chủ đạo, màu nền menu. Áp dụng ngay, lưu riêng trên máy này. */
 export function Appearance() {
   const lang = useApp((s) => s.lang);
   const navLayout = useApp((s) => s.navLayout);
   const [accent, setA] = useState<AccentKey>(getAccent);
   const [menu, setMn] = useState<MenuKey>(getMenu);
+  const [mode, setMd] = useState<ThemeMode>(getMode);
+  const modes: { key: ThemeMode; label: string; hint: string; icon: ReactNode }[] = [
+    { key: 'light', label: t('Sáng'), hint: t('Nền trắng'), icon: <Sun size={20} /> },
+    { key: 'dark', label: t('Tối'), hint: t('Nền tối, dịu mắt khi làm buổi tối. Bản in vẫn nền trắng.'), icon: <Moon size={20} /> },
+  ];
   const layouts: { key: NavLayout; label: string; hint: string; icon: ReactNode }[] = [
     { key: 'vertical', label: t('Menu dọc'), hint: t('Cột menu bên trái'), icon: <PanelLeft size={20} /> },
     { key: 'horizontal', label: t('Giao diện ngang'), hint: t('Menu nằm ngang trên cùng, rộng chỗ hơn cho bài viết'), icon: <PanelTop size={20} /> },
@@ -54,6 +59,29 @@ export function Appearance() {
 
       <Card title={t('Giao diện')}>
         <div className="space-y-6">
+          <div>
+            <div className="mb-2 text-sm font-medium">{t('Chế độ màu')}</div>
+            <div className="grid max-w-2xl gap-2 sm:grid-cols-2">
+              {modes.map((m) => (
+                <Choice
+                  key={m.key}
+                  on={mode === m.key}
+                  onClick={() => {
+                    setMode(m.key);
+                    setMd(m.key);
+                  }}
+                >
+                  <span className={cx('shrink-0', mode === m.key ? 'text-brand-600' : 'text-slate-400')}>{m.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block">{m.label}</span>
+                    <span className="block text-xs font-normal text-slate-500">{m.hint}</span>
+                  </span>
+                  {mode === m.key && <Check size={16} className="text-brand-600" />}
+                </Choice>
+              ))}
+            </div>
+          </div>
+
           <div>
             <div className="mb-2 text-sm font-medium">{t('Bố cục menu')}</div>
             <div className="grid max-w-2xl gap-2 sm:grid-cols-2">
@@ -87,7 +115,7 @@ export function Appearance() {
                   className={cx('flex flex-col items-center gap-1 rounded-lg p-1.5 text-[11px] text-slate-600 hover:bg-slate-50', accent === a.key && 'font-semibold text-slate-900')}
                 >
                   <span
-                    className={cx('flex h-9 w-9 items-center justify-center rounded-full ring-offset-2 ring-offset-white', accent === a.key && 'ring-2 ring-slate-400')}
+                    className={cx('flex h-9 w-9 items-center justify-center rounded-full ring-offset-2 ring-offset-white dark-ring-offset', accent === a.key && 'ring-2 ring-slate-400')}
                     style={{ backgroundColor: a.shades[600] }}
                   >
                     {accent === a.key && <Check size={18} color="#fff" />}

@@ -35,10 +35,12 @@ export const MENU_COLORS: { key: MenuKey; label: string; shades?: MenuShades }[]
 export const DEFAULT_MENU: MenuKey = 'accent';
 
 export type NavLayout = 'vertical' | 'horizontal';
+export type ThemeMode = 'light' | 'dark';
 
 const K_ACCENT = 'ch.accent';
 const K_MENU = 'ch.menu';
 const K_NAV = 'ch.nav';
+const K_MODE = 'ch.mode';
 
 function darken(hex: string, f: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -78,16 +80,26 @@ export const getMenu = (): MenuKey => {
   const v = read(K_MENU);
   return MENU_COLORS.some((m) => m.key === v) ? (v as MenuKey) : DEFAULT_MENU;
 };
+export const getMode = (): ThemeMode => (read(K_MODE) === 'dark' ? 'dark' : 'light');
 export const getNavLayout = (): NavLayout => (read(K_NAV) === 'horizontal' ? 'horizontal' : 'vertical');
 
 /** Áp dụng giao diện đã lưu (gọi một lần trước khi vẽ ứng dụng để không bị nháy màu). */
 export function applyTheme(accent: AccentKey = getAccent(), menu: MenuKey = getMenu()): void {
   const root = document.documentElement;
+  const mode = getMode();
+  root.dataset.theme = mode;
+  root.style.colorScheme = mode;
   const a = ACCENTS.find((x) => x.key === accent) ?? ACCENTS[0]!;
   for (const [k, v] of Object.entries(a.shades)) root.style.setProperty(`--accent-raw-${k}`, v);
   const ms = menuShades(menu, accent);
   ['950', '900', '800', '700'].forEach((k, i) => root.style.setProperty(`--menu-${k}`, ms[i]!));
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ms[1]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'dark' ? '#0b1120' : ms[1]);
+}
+
+/** Chế độ sáng / tối */
+export function setMode(mode: ThemeMode): void {
+  write(K_MODE, mode);
+  applyTheme();
 }
 
 export function setAccent(accent: AccentKey): void {

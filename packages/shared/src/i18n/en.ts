@@ -611,4 +611,11 @@ export const EN: Record<string, string> = {
   'Chỉ nghiệm thu được bài đã viết xong (Chờ duyệt, Đã duyệt, Đã giao)': 'Only finished articles can be accepted (In review, Approved, Delivered)',
   'Khoảng thời gian không hợp lệ': 'Invalid time range',
   'Gửi duyệt hàng loạt': 'Sent for review in bulk',
+
+  // Chế độ sáng / tối
+  'Sáng': 'Light',
+  'Nền trắng': 'White background',
+  'Tối': 'Dark',
+  'Nền tối, dịu mắt khi làm buổi tối. Bản in vẫn nền trắng.': 'Dark background, easier on the eyes in the evening. Printouts stay white.',
+  'Chế độ màu': 'Colour mode',
 };
