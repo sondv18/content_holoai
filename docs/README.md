@@ -7,6 +7,7 @@ Phần mềm quản lý và sản xuất nội dung có AI hỗ trợ cho copywr
 | [01 · Mô tả sản phẩm](01-mo-ta-san-pham.md) | Vấn đề, giải pháp, người dùng, phạm vi |
 | [02 · Đặc tả](02-dac-ta.md) | Kiến trúc, công nghệ, dữ liệu, phân quyền, Brand Kit, quy trình 8 bước, kiểm tra bài, xuất file, tích hợp AI, API, bảo mật |
 | [03 · Kế hoạch](03-ke-hoach.md) | 4 giai đoạn đến bản 1.0, mốc thời gian, rủi ro |
+| [04 · Cài đặt trên VPS](04-cai-dat-vps.md) | Docker + Caddy HTTPS, cấu hình, cập nhật, sao lưu và khôi phục |
 
 ## Các điểm đã chốt (15/12/2026)
 

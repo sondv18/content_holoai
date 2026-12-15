@@ -17,7 +17,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { Db } from './db/database.ts';
+import { Db, LATEST_SCHEMA } from './db/database.ts';
+import { backupOptions, createBackup, scheduleDailyBackup } from './core/backup.ts';
 import { AppContext, type ServerOptions } from './core/context.ts';
 import { loadMasterKey } from './core/crypto.ts';
 import { randomToken } from './core/ids.ts';
@@ -41,7 +42,7 @@ async function portFree(port: number, host: string): Promise<boolean> {
   });
 }
 
-function serverOptions(dataDir: string): ServerOptions | null {
+function serverOptions(dataDir: string, setupDone: boolean): ServerOptions | null {
   if ((process.env.CH_MODE ?? '').toLowerCase() !== 'server') return null;
   const allowedHosts = (process.env.CH_PUBLIC_HOSTS ?? '')
     .split(',')
@@ -53,7 +54,8 @@ function serverOptions(dataDir: string): ServerOptions | null {
   }
   const tokenFile = path.join(dataDir, 'setup-token.txt');
   let setupToken = (process.env.CH_SETUP_TOKEN ?? '').trim();
-  if (!setupToken) {
+  if (setupDone) fs.rmSync(tokenFile, { force: true });
+  else if (!setupToken) {
     try {
       setupToken = fs.readFileSync(tokenFile, 'utf8').trim();
     } catch {
@@ -72,6 +74,8 @@ async function main(): Promise<void> {
   const lockFile = path.join(dataDir, 'server.lock');
   try {
     const old = JSON.parse(fs.readFileSync(lockFile, 'utf8')) as { pid: number; port: number };
+    // Trong Docker tiến trình luôn là pid 1: lock cũ trùng pid của chính mình là lock mồ côi.
+    if (old.pid === process.pid) throw new Error('stale');
     try {
       process.kill(old.pid, 0);
       console.error(`Server đã chạy (pid ${old.pid}, cổng ${old.port})`);
@@ -88,8 +92,12 @@ async function main(): Promise<void> {
   const logFile = path.join(dataDir, 'logs', `server-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.log`);
 
   const db = new Db(path.join(dataDir, 'content.db'));
+  const backup = backupOptions(dataDir);
+  // Có dữ liệu cũ và sắp nâng cấp cấu trúc: sao lưu trước.
+  const hasData = !!db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='users'");
+  if (hasData && db.schemaVersion() !== LATEST_SCHEMA) console.log(`Sao lưu trước nâng cấp: ${createBackup(db, backup, 'truoc-nang-cap')}`);
   const applied = db.migrate();
-  const server = serverOptions(dataDir);
+  const server = serverOptions(dataDir, !!db.get('SELECT 1 FROM users LIMIT 1'));
   const ctx = new AppContext(db, {
     dataDir,
     version: VERSION,
@@ -117,7 +125,10 @@ async function main(): Promise<void> {
     console.log(`Content HoloAI ${VERSION} đang chạy tại http://127.0.0.1:${port} (dữ liệu: ${dataDir})`);
   }
 
+  const backupTimer = scheduleDailyBackup(ctx, backup, (msg, err) => (err ? app.log.error(err, msg) : app.log.info(msg)));
+
   const shutdown = async () => {
+    clearInterval(backupTimer);
     try {
       await app.close();
     } finally {

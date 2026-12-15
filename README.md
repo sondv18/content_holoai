@@ -33,6 +33,15 @@ CH_WEB_DIR=apps/web/dist node apps/server/dist/main.cjs
 
 Mở trình duyệt tại địa chỉ máy chủ in ra, tạo tài khoản chủ, vào **Cài đặt → AI** để nhập key.
 
+## Cài trên VPS
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sondv18/content_holoai/main/deploy/install.sh -o install.sh
+sudo bash install.sh
+```
+
+Docker + Caddy (HTTPS tự động), sao lưu hằng ngày. Chi tiết: [docs/04-cai-dat-vps.md](docs/04-cai-dat-vps.md).
+
 ## Biến môi trường
 
 | Biến | Ý nghĩa | Mặc định |
@@ -47,6 +56,7 @@ Mở trình duyệt tại địa chỉ máy chủ in ra, tạo tài khoản ch�
 | `CH_HOST`, `CH_ALLOW_LAN` | Địa chỉ lắng nghe (server); cho máy khác trong LAN truy cập (desktop) | 127.0.0.1 ở desktop, 0.0.0.0 ở server |
 | `CH_SECURE_COOKIE`, `CH_TRUST_PROXY` | Cookie chỉ qua HTTPS; IP proxy tin cậy (sau Caddy/Nginx) | 1; loopback,uniquelocal |
 | `CH_ALLOW_PRIVATE_AI` | Cho phép địa chỉ AI nội bộ (Ollama) ở chế độ server | 0 |
+| `CH_BACKUP_DIR`, `CH_BACKUP_KEEP` | Thư mục sao lưu hằng ngày; số bản giữ lại | `<dữ liệu>/backups`; 14 |
 
 ## Cấu trúc
 

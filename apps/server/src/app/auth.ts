@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import fs from 'node:fs';
+import path from 'node:path';
 import type { z } from 'zod';
 import type { ChangePasswordInput, LoginInput, MeDto, SetupInput, SystemRole } from '@ch/shared';
 import type { Actor, AppContext } from '../core/context.ts';
@@ -32,6 +34,8 @@ export function setup(ctx: AppContext, input: z.infer<typeof SetupInput>): void 
     );
     ctx.audit({ userId: id, username: input.username, fullName: input.fullName, role: 'owner', sessionId: '' }, 'setup', 'user', id);
   });
+  // Mã khởi tạo chỉ dùng một lần: xóa file để không còn nằm trên đĩa.
+  if (ctx.opts.server) fs.rmSync(path.join(ctx.opts.dataDir, 'setup-token.txt'), { force: true });
 }
 
 export function login(ctx: AppContext, input: z.infer<typeof LoginInput>, ip: string, ua: string): { token: string; me: MeDto } {
