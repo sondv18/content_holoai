@@ -1,0 +1,80 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  @apply bg-slate-100 text-slate-800 antialiased;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nội dung bài viết trong trình soạn thảo và bản xem trước */
+.prose-ch {
+  @apply text-[15px] leading-7 text-slate-800;
+}
+.prose-ch > * + * {
+  @apply mt-3;
+}
+.prose-ch h1 {
+  @apply mt-2 text-2xl font-bold leading-tight text-slate-900;
+}
+.prose-ch h2 {
+  @apply mt-6 text-xl font-bold leading-snug text-slate-900;
+}
+.prose-ch h3 {
+  @apply mt-5 text-lg font-semibold text-slate-900;
+}
+.prose-ch h4 {
+  @apply mt-4 font-semibold text-slate-900;
+}
+.prose-ch ul {
+  @apply list-disc pl-6;
+}
+.prose-ch ol {
+  @apply list-decimal pl-6;
+}
+.prose-ch li > p {
+  @apply my-0;
+}
+.prose-ch li + li {
+  @apply mt-1;
+}
+.prose-ch blockquote {
+  @apply border-l-4 border-brand-200 pl-4 text-slate-600 italic;
+}
+.prose-ch a {
+  @apply text-brand-700 underline;
+}
+.prose-ch code {
+  @apply rounded bg-slate-100 px-1 text-[13px];
+}
+.prose-ch hr {
+  @apply my-6 border-slate-200;
+}
+.ProseMirror {
+  outline: none;
+  min-height: 60vh;
+}
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  @apply pointer-events-none float-left h-0 text-slate-400;
+}
+.ProseMirror .ai-mark {
+  @apply bg-amber-100;
+}
