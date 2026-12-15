@@ -154,7 +154,20 @@ export function Layout({ children }: { children: ReactNode }) {
           <span className="font-bold">HOLO Content</span>
           <LangSwitch dark className="ml-auto" />
         </header>
-        <main className={cx('min-h-0 flex-1 overflow-y-auto', full ? '' : 'p-4 sm:p-6')}>{full ? children : <div className={cx('mx-auto', wide ? 'max-w-[1800px]' : 'max-w-6xl')}>{children}</div>}</main>
+        <main className={cx('min-h-0 flex-1 overflow-y-auto', full ? '' : 'p-4 sm:p-6')}>
+          {full ? (
+            children
+          ) : (
+            <div className={cx('mx-auto', wide ? 'max-w-[1800px]' : 'max-w-6xl')}>
+              {children}
+              {version && (
+                <div className="mt-8 pb-1 text-center text-xs text-slate-400 print:hidden">
+                  HOLO Content · {t('Phiên bản')} {version}
+                </div>
+              )}
+            </div>
+          )}
+        </main>
       </div>
     </div>
   );
