@@ -21,7 +21,17 @@ describe('launcher API', () => {
       // Đăng nhập rồi vẫn không gọi được nếu thiếu token
       const owner = await setupOwner(t.app);
       expect((await owner.req('POST', '/launcher/backup', {})).statusCode).toBe(401);
+
+      // Mở bằng trình duyệt (bản chạy trên máy): đúng địa chỉ, chặn đường dẫn lạ
+      process.env.CH_NO_OPEN = '1';
+      const ok = await owner.ok('POST', '/system/open-browser', { path: '/settings?tab=ai&x=1' });
+      expect(ok.url).toBe('http://127.0.0.1/settings?tab=ai&x=1');
+      expect((await owner.req('POST', '/system/open-browser', { path: 'https://evil.example' })).statusCode).toBe(422);
+      expect((await owner.req('POST', '/system/open-browser', { path: '/a"b' })).statusCode).toBe(422);
+      // Chưa đăng nhập: không được
+      expect((await t.app.inject({ method: 'POST', url: '/api/v1/system/open-browser', headers: { host: '127.0.0.1' }, payload: { path: '/' } })).statusCode).toBe(401);
     } finally {
+      delete process.env.CH_NO_OPEN;
       await t.app.close();
     }
   });

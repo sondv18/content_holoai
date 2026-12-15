@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { z } from 'zod';
 import {
@@ -28,7 +29,7 @@ import {
   type DocNode,
 } from '@ch/shared';
 import type { Actor, AppContext } from '../core/context.ts';
-import { unauthorized } from '../core/errors.ts';
+import { forbidden, unauthorized } from '../core/errors.ts';
 import * as auth from '../app/auth.ts';
 import * as org from '../app/org.ts';
 import * as brand from '../app/brand.ts';
@@ -82,6 +83,21 @@ export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Pro
       });
     }, 100);
     return reply;
+  });
+  // Mở trang hiện tại trong trình duyệt mặc định (Chrome, Edge…) của máy đang chạy máy chủ.
+  // Chỉ bản chạy trên máy, và chỉ khi yêu cầu đến từ chính máy đó (không cho máy khác trong LAN mở trình duyệt ở đây).
+  app.post(`${P}/system/open-browser`, async (req) => {
+    if (ctx.isServer) throw forbidden('Chức năng này chỉ dùng khi chạy trên một máy');
+    if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip)) throw forbidden('Chỉ mở được trình duyệt trên chính máy chạy HOLO Content');
+    const b = z.object({ path: z.string().max(500).regex(/^\/[\w\-/?=&.%]*$/) }).parse(req.body);
+    // Host đã được kiểm tra ở app.ts (chỉ localhost khi chạy trên máy)
+    const url = `http://${req.headers.host ?? '127.0.0.1'}${b.path}`;
+    if (process.env.CH_NO_OPEN !== '1') {
+      // Không đi qua cmd: dấu & trong địa chỉ sẽ bị cmd hiểu thành tách lệnh
+      if (process.platform === 'win32') spawn('rundll32', ['url.dll,FileProtocolHandler', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      else spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+    }
+    return { ok: true, url };
   });
   app.get(`${P}/setup/status`, async () => ({
     setup: auth.isSetupDone(ctx),

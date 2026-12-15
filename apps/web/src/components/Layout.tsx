@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { Building2, FileText, LayoutDashboard, LogOut, Menu, PenLine, Settings, X } from 'lucide-react';
-import { api } from '../lib/api.ts';
+import { Building2, ExternalLink, FileText, LayoutDashboard, LogOut, Menu, PenLine, Settings, X } from 'lucide-react';
+import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
-import { useApp } from '../lib/store.ts';
+import { toast, useApp } from '../lib/store.ts';
 import { cx } from './ui.tsx';
 import { LangSwitch } from './LangSwitch.tsx';
 
@@ -64,6 +64,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <LogOut size={14} /> {t('Đăng xuất')}
         </button>
       </div>
+      <OpenInBrowser className="mt-2 w-full" label />
       {version && <div className="mt-2 text-[11px] text-white/50">HOLO Content {version}</div>}
     </div>
   );
@@ -105,6 +106,7 @@ export function Layout({ children }: { children: ReactNode }) {
         ))}
       </nav>
       <div className="flex shrink-0 items-center gap-3 text-sm">
+        <OpenInBrowser />
         <LangSwitch dark />
         <div className="text-right leading-tight">
           <div className="max-w-40 truncate font-semibold">{me.fullName}</div>
@@ -155,5 +157,30 @@ export function Layout({ children }: { children: ReactNode }) {
         <main className={cx('min-h-0 flex-1 overflow-y-auto', full ? '' : 'p-4 sm:p-6')}>{full ? children : <div className={cx('mx-auto', wide ? 'max-w-[1800px]' : 'max-w-6xl')}>{children}</div>}</main>
       </div>
     </div>
+  );
+}
+
+/** Bản chạy trên máy: mở trang đang xem trong trình duyệt mặc định (Chrome, Edge…) thay cho cửa sổ ứng dụng. */
+function OpenInBrowser({ className, label }: { className?: string; label?: boolean }) {
+  const mode = useApp((s) => s.mode);
+  const loc = useLocation();
+  if (mode !== 'desktop') return null;
+  const open = async () => {
+    try {
+      await api.post('/system/open-browser', { path: loc.pathname + loc.search });
+      toast(t('Đã mở trong trình duyệt'));
+    } catch (e) {
+      toast(errMsg(e), 'error');
+    }
+  };
+  return (
+    <button
+      className={cx('flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-white/80 hover:bg-white/10 hover:text-white', className)}
+      onClick={() => void open()}
+      title={t('Mở trang này bằng trình duyệt (Chrome, Edge…)')}
+    >
+      <ExternalLink size={14} />
+      {label && t('Mở bằng trình duyệt')}
+    </button>
   );
 }

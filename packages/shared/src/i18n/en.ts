@@ -618,4 +618,11 @@ export const EN: Record<string, string> = {
   'Tối': 'Dark',
   'Nền tối, dịu mắt khi làm buổi tối. Bản in vẫn nền trắng.': 'Dark background, easier on the eyes in the evening. Printouts stay white.',
   'Chế độ màu': 'Colour mode',
+
+  // Mở bằng trình duyệt
+  'Đã mở trong trình duyệt': 'Opened in your browser',
+  'Mở trang này bằng trình duyệt (Chrome, Edge…)': 'Open this page in your browser (Chrome, Edge…)',
+  'Mở bằng trình duyệt': 'Open in browser',
+  'Chức năng này chỉ dùng khi chạy trên một máy': 'This only works when running on a single computer',
+  'Chỉ mở được trình duyệt trên chính máy chạy HOLO Content': 'The browser can only be opened on the computer running HOLO Content',
 };
