@@ -66,18 +66,51 @@ jobs:
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:47900/api/v1/health && break; sleep 2; done
           curl -fs http://127.0.0.1:47900/api/v1/health
 
-  # Đẩy tag v*: tạo trang GitHub Release với ghi chú docs/release-notes/<tag>.md và file cài VPS
+  # Bản chạy trên máy Windows: bộ cài .exe (NSIS) + bản portable .zip
+  windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Cài NSIS
+        run: choco install nsis -y --no-progress
+      - run: pnpm package
+        env:
+          MAKENSIS: C:\Program Files (x86)\NSIS\makensis.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            release/*.zip
+            release/*.exe
+          if-no-files-found: error
+
+  # Đẩy tag v*: tạo trang GitHub Release với ghi chú docs/release-notes/<tag>.md, bản Windows và file cài VPS
   release:
-    needs: docker
+    needs: [docker, windows]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: release
       - uses: softprops/action-gh-release@v2
         with:
           name: HOLO Content ${{ github.ref_name }}
           body_path: docs/release-notes/${{ github.ref_name }}.md
+          fail_on_unmatched_files: true
           files: |
+            release/*.exe
+            release/*.zip
             deploy/install.sh
             deploy/docker-compose.yml
             deploy/Caddyfile

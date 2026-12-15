@@ -34,13 +34,14 @@ export function reqLang(req: FastifyRequest): Lang {
 }
 
 const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
+const LAUNCHER_PREFIX = '/api/v1/launcher/';
 const PUBLIC = new Set(['/api/v1/health', '/api/v1/setup', '/api/v1/setup/status', '/api/v1/auth/login']);
 
 export async function buildApp(ctx: AppContext, opts: BuildOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger
       ? typeof opts.logger === 'object'
-        ? { level: 'info', file: opts.logger.file, redact: ['req.headers.cookie', 'req.headers["x-csrf-token"]'] }
+        ? { level: 'info', file: opts.logger.file, redact: ['req.headers.cookie', 'req.headers["x-csrf-token"]', 'req.headers["x-launcher-token"]'] }
         : { level: 'info' }
       : false,
     bodyLimit: 10 * 1024 * 1024,
@@ -90,6 +91,11 @@ export async function buildApp(ctx: AppContext, opts: BuildOptions = {}): Promis
   app.addHook('preHandler', async (req: FastifyRequest) => {
     const url = req.url.split('?')[0]!;
     if (!url.startsWith('/api/')) return;
+    if (url.startsWith(LAUNCHER_PREFIX)) {
+      const t = req.headers['x-launcher-token'];
+      if (!ctx.opts.launcherToken || t !== ctx.opts.launcherToken) throw new AppError(401, 'UNAUTHORIZED', 'Launcher token không hợp lệ');
+      return;
+    }
     const s = resolveSession(ctx, req.cookies[SESSION_COOKIE]);
     if (s) {
       req.actor = { ...s.actor, ip: req.ip };

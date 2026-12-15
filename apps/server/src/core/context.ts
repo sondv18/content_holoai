@@ -31,6 +31,8 @@ export interface AppOptions {
   server?: ServerOptions | null;
   /** Cho phép gọi AI tới địa chỉ nội bộ (Ollama trên máy). Mặc định: bật khi chạy trên máy, tắt trên VPS. */
   allowPrivateAi?: boolean;
+  /** Bản chạy trên máy Windows: token để launcher (biểu tượng khay) gọi sao lưu / tắt máy chủ. */
+  launcherToken?: string | null;
 }
 
 export class AppContext {

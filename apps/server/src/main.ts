@@ -99,7 +99,9 @@ async function main(): Promise<void> {
   if (hasData && db.schemaVersion() !== LATEST_SCHEMA) console.log(`Sao lưu trước nâng cấp: ${createBackup(db, backup, 'truoc-nang-cap')}`);
   const applied = db.migrate();
   const server = serverOptions(dataDir, !!db.get('SELECT 1 FROM users LIMIT 1'));
+  const launcherToken = server ? null : randomToken();
   const ctx = new AppContext(db, {
+    launcherToken,
     dataDir,
     version: VERSION,
     webDir,
@@ -120,6 +122,7 @@ async function main(): Promise<void> {
   await app.listen({ host, port });
   fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, port }));
   fs.writeFileSync(path.join(dataDir, 'server.port'), String(port));
+  if (launcherToken) fs.writeFileSync(path.join(dataDir, 'launcher.token'), launcherToken, { mode: 0o600 });
 
   if (server) {
     console.log(`HOLO Content ${VERSION} (máy chủ) lắng nghe ${host}:${port}, tên miền: ${server.allowedHosts.join(', ')} (dữ liệu: ${dataDir})`);

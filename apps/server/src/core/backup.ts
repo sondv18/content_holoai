@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { AppContext } from './context.ts';
 import type { Db } from '../db/database.ts';
 
-export type BackupReason = 'hang-ngay' | 'truoc-nang-cap' | 'thu-cong';
+export type BackupReason = 'hang-ngay' | 'truoc-nang-cap' | 'thu-cong' | 'thoat';
 
 export interface BackupOptions {
   dir: string;

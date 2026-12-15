@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import path from 'node:path';
 import { z } from 'zod';
 import {
   AiProviderInput,
@@ -38,6 +39,7 @@ import { previewPrompt, runAi, usageReport } from '../ai/run.ts';
 import * as auto from '../ai/auto.ts';
 import { docToDocx } from '../export/docx.ts';
 import { SESSION_COOKIE } from './app.ts';
+import { backupOptions, createBackup } from '../core/backup.ts';
 
 const actorOf = (req: FastifyRequest): Actor => {
   if (!req.actor) throw unauthorized();
@@ -58,6 +60,29 @@ export async function registerRoutes(app: FastifyInstance, ctx: AppContext): Pro
 
   // ---------- hệ thống / xác thực
   app.get(`${P}/health`, async () => ({ ok: true, version: ctx.opts.version }));
+
+  // ---------- launcher bản Windows (xác thực bằng token trong file cục bộ, xem app.ts)
+  app.post(`${P}/launcher/backup`, async () => {
+    if (!auth.isSetupDone(ctx)) return { ok: false };
+    return { ok: true, file: path.basename(createBackup(ctx.db, backupOptions(ctx.opts.dataDir), 'thu-cong')) };
+  });
+  app.post(`${P}/launcher/shutdown`, async (_req, reply) => {
+    if (auth.isSetupDone(ctx)) {
+      try {
+        createBackup(ctx.db, backupOptions(ctx.opts.dataDir), 'thoat');
+      } catch (e) {
+        app.log.error(e);
+      }
+    }
+    reply.send({ ok: true });
+    setTimeout(() => {
+      app.close().finally(() => {
+        ctx.db.close();
+        process.exit(0);
+      });
+    }, 100);
+    return reply;
+  });
   app.get(`${P}/setup/status`, async () => ({
     setup: auth.isSetupDone(ctx),
     mode: ctx.isServer ? 'server' : 'desktop',
