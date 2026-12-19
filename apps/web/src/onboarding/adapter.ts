@@ -4,6 +4,7 @@
 import { useApp } from '../lib/store.ts';
 import { api } from '../lib/api.ts';
 import { getLang } from '../lib/i18n.ts';
+import quickGuide from '../../../../docs/HUONG-DAN-NHANH.txt?raw';
 import { permissionsOf } from './perms.ts';
 import type { Viewer } from './types.ts';
 
@@ -48,5 +49,5 @@ export const INLINE_HELP_ROUTES: string[] = [];
 /** Đường dẫn trang Hướng dẫn (đăng ký route trong App.tsx). */
 export const GUIDE_ROUTE = '/guide';
 
-/** Hướng dẫn nhanh dạng chữ. HOLO Content chưa có docs/user-guide/HUONG-DAN-NHANH.txt nên đặt null. */
-export const QUICK_GUIDE_TEXT: string | null = null;
+/** Hướng dẫn nhanh dạng chữ (docs/HUONG-DAN-NHANH.txt, cũng được đóng gói kèm bản Windows). */
+export const QUICK_GUIDE_TEXT: string | null = quickGuide || null;
