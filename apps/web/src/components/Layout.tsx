@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { Building2, ExternalLink, FileText, LayoutDashboard, LogOut, Menu, PenLine, Settings, X } from 'lucide-react';
+import { BookOpen, Building2, ExternalLink, FileText, LayoutDashboard, LogOut, Menu, PenLine, Settings, X } from 'lucide-react';
 import { api, errMsg } from '../lib/api.ts';
 import { t } from '../lib/i18n.ts';
 import { toast, useApp } from '../lib/store.ts';
 import { cx } from './ui.tsx';
 import { LangSwitch } from './LangSwitch.tsx';
+import { ot } from '../onboarding/i18n.ts';
 
 export function Layout({ children }: { children: ReactNode }) {
   const me = useApp((s) => s.me)!;
@@ -25,6 +26,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: '/articles', label: t('Bài viết'), icon: <FileText size={18} /> },
     { to: '/companies', label: t('Công ty & dự án'), icon: <Building2 size={18} /> },
     { to: '/settings', label: t('Cài đặt'), icon: <Settings size={18} /> },
+    { to: '/guide', label: ot('Hướng dẫn'), icon: <BookOpen size={18} /> },
   ];
 
   const logout = async () => {
@@ -33,7 +35,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   const nav = (
-    <nav className="flex flex-1 flex-col gap-1 p-3">
+    <nav className="flex flex-1 flex-col gap-1 p-3" data-tour="nav-main">
       {items.map((it) => (
         <NavLink
           key={it.to}
@@ -90,7 +92,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
         <span className="font-bold">HOLO Content</span>
       </div>
-      <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2">
+      <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2" data-tour="nav-main">
         {items.map((it) => (
           <NavLink
             key={it.to}
@@ -148,7 +150,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {horizontal && topBar}
         <header className="flex items-center gap-2 bg-menu-900 px-3 py-2 text-white lg:hidden">
-          <button className="rounded p-2 hover:bg-white/10" onClick={() => setOpen(true)} aria-label={t('Mở menu')}>
+          <button className="rounded p-2 hover:bg-white/10" onClick={() => setOpen(true)} aria-label={t('Mở menu')} data-tour="nav-mobile-menu">
             <Menu size={20} />
           </button>
           <span className="font-bold">HOLO Content</span>

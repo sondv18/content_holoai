@@ -26,13 +26,17 @@ export default function Articles() {
         title={t('Bài viết')}
         actions={
           <>
-            <ContentPlanButton projectId={f.projectId || undefined} />
-            <NewArticleButton />
+            <span data-tour="articles-plan">
+              <ContentPlanButton projectId={f.projectId || undefined} />
+            </span>
+            <span data-tour="articles-new">
+              <NewArticleButton />
+            </span>
           </>
         }
       />
       <AiJobsBanner projectId={f.projectId || undefined} />
-      <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_200px_240px_auto]">
+      <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_200px_240px_auto]" data-tour="articles-filter">
         <Input placeholder={t('Tìm theo tiêu đề, từ khóa…')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
         <Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
           <option value="">{t('Mọi trạng thái (trừ lưu trữ)')}</option>
@@ -57,7 +61,9 @@ export default function Articles() {
       {!q.data ? (
         <Loading />
       ) : q.data.length ? (
-        <ArticleTable rows={q.data} />
+        <div data-tour="articles-table">
+          <ArticleTable rows={q.data} />
+        </div>
       ) : (
         <Empty icon={<FileText size={32} />} title={t('Chưa có bài viết')}>
           {t('Tạo bài viết mới trong một dự án để bắt đầu.')}

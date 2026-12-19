@@ -311,7 +311,7 @@ function Workspace({ initial, failedJob }: { initial: ArticleDto; failedJob: AiJ
           </Link>
           <StatusBadge status={a.status} />
           <SaveIndicator state={save} at={savedAt} onRetry={() => void saveNow()} />
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2" data-tour="editor-actions">
             {canAi && <AiPicker className={cx(ai && 'pointer-events-none opacity-60')} />}
             {canAi && canWrite && (
               <>
@@ -340,7 +340,7 @@ function Workspace({ initial, failedJob }: { initial: ArticleDto; failedJob: AiJ
           onBlur={(e) => e.target.value.trim() && e.target.value !== a.title && void patch({ title: e.target.value.trim() })}
           placeholder={t('Tiêu đề bài viết')}
         />
-        <nav className="mt-2 flex gap-1 overflow-x-auto">
+        <nav className="mt-2 flex gap-1 overflow-x-auto" data-tour="editor-steps">
           {ARTICLE_STEPS.map((s, i) => (
             <button
               key={s.id}

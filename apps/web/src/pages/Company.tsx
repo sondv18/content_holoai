@@ -152,6 +152,7 @@ export default function Company() {
           </>
         }
       />
+      <div data-tour="company-tabs">
       <Tabs
         value={tab}
         onChange={setTab}
@@ -161,6 +162,7 @@ export default function Company() {
           { id: 'members', label: t('Thành viên') },
         ]}
       />
+      </div>
       {tab === 'projects' &&
         (!projects.data ? (
           <Loading />
@@ -169,7 +171,7 @@ export default function Company() {
             {t('Dự án gom các bài viết theo chiến dịch hoặc kênh, ví dụ Blog SEO, Fanpage. Nên khai báo Brand Kit của công ty trước.')}
           </Empty>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2" data-tour="company-projects">
             {projects.data.map((p) => (
               <Link key={p.id} to={`/projects/${p.id}`} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300">
                 <div className="font-semibold text-slate-900">{p.name}</div>
@@ -188,7 +190,11 @@ export default function Company() {
             ))}
           </div>
         ))}
-      {tab === 'brand' && <BrandKitEditor scope="company" scopeId={id} canEdit={canEdit} />}
+      {tab === 'brand' && (
+        <div data-tour="brand-kit">
+          <BrandKitEditor scope="company" scopeId={id} canEdit={canEdit} />
+        </div>
+      )}
       {tab === 'members' && <MembersPanel scope="company" scopeId={id} canManage={canManage} />}
       {edit && <CompanyDialog company={c.data} onClose={() => setEdit(false)} />}
       {newProject && <ProjectDialog companyId={id} onClose={() => setNewProject(false)} onSaved={(p) => nav(`/projects/${p.id}`)} />}

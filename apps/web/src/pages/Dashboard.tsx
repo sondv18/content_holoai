@@ -10,6 +10,7 @@ import { useApp } from '../lib/store.ts';
 import { ArticleTable } from '../components/ArticleTable.tsx';
 import { Reports } from '../components/Reports.tsx';
 import { Card, Empty, Loading, PageHeader } from '../components/ui.tsx';
+import { OnboardingChecklist } from '../onboarding/index.ts';
 
 interface Dash {
   byStatus: Record<string, number>;
@@ -32,6 +33,7 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader title={t('Chào {name}', { name: me.fullName })} subtitle={t('Việc cần làm hôm nay')} />
+      <OnboardingChecklist />
 
       {(noAi || noCompany) && isAdmin && (
         <Card className="mb-5 border-brand-200 bg-brand-50/50" title={t('Bắt đầu trong 3 bước')}>
@@ -47,7 +49,7 @@ export default function Dashboard() {
         </Card>
       )}
 
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-tour="dash-stats">
         <Stat icon={<FileText size={18} />} label={t('Đang viết')} value={fmtNum((d.byStatus.idea ?? 0) + (d.byStatus.drafting ?? 0) + (d.byStatus.changes_requested ?? 0))} />
         <Stat icon={<ClipboardCheck size={18} />} label={t('Chờ duyệt')} value={fmtNum(d.byStatus.in_review ?? 0)} />
         <Stat icon={<Sparkles size={18} />} label={t('Đã duyệt / giao / nghiệm thu')} value={fmtNum((d.byStatus.approved ?? 0) + (d.byStatus.delivered ?? 0) + (d.byStatus.accepted ?? 0))} />
@@ -55,8 +57,10 @@ export default function Dashboard() {
       </div>
 
       <div className="space-y-5">
-        <Reports />
-        <section>
+        <div data-tour="dash-reports">
+          <Reports />
+        </div>
+        <section data-tour="dash-mine">
           <h2 className="mb-2 font-semibold text-slate-900">{t('Bài của tôi')}</h2>
           {d.mine.length ? <ArticleTable rows={d.mine} /> : <Empty title={t('Chưa có bài nào được giao cho bạn')} />}
         </section>

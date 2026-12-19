@@ -17,6 +17,7 @@
     "@tiptap/pm": "^3.0.0",
     "@tiptap/react": "^3.0.0",
     "@tiptap/starter-kit": "^3.0.0",
+    "driver.js": "^1.14.0",
     "lucide-react": "^0.540.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

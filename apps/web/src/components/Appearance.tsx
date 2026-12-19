@@ -7,6 +7,7 @@ import { useApp } from '../lib/store.ts';
 import { ACCENTS, MENU_COLORS, getAccent, getMenu, getMode, menuShades, setAccent, setMenu, setMode, setNavLayout, type AccentKey, type MenuKey, type NavLayout, type ThemeMode } from '../lib/theme.ts';
 import { Card, cx } from './ui.tsx';
 import { Flag } from './LangSwitch.tsx';
+import { OnboardingSettingsCard } from '../onboarding/index.ts';
 
 /** Ô lựa chọn dạng thẻ có dấu tích. */
 function Choice({ on, onClick, children, title }: { on: boolean; onClick: () => void; children: ReactNode; title?: string }) {
@@ -43,7 +44,7 @@ export function Appearance() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-tour="settings-appearance">
       <Card title={t('Ngôn ngữ')}>
         <div className="grid max-w-md grid-cols-2 gap-2">
           {LANGS.map((l) => (
@@ -162,6 +163,7 @@ export function Appearance() {
           <p className="text-xs text-slate-500">{t('Áp dụng ngay và lưu riêng trên máy này; mỗi máy, mỗi người có thể chọn khác nhau.')}</p>
         </div>
       </Card>
+      <OnboardingSettingsCard />
     </div>
   );
 }

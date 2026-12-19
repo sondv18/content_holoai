@@ -22,7 +22,13 @@ export default function Companies() {
       <PageHeader
         title={t('Công ty & dự án')}
         subtitle={t('Mỗi công ty (khách hàng) có giọng văn, quy tắc, bài mẫu riêng. Dự án kế thừa từ công ty.')}
-        actions={isAdmin && <Button onClick={() => setOpen(true)}>{t('+ Thêm công ty')}</Button>}
+        actions={
+          isAdmin && (
+            <span data-tour="companies-add">
+              <Button onClick={() => setOpen(true)}>{t('+ Thêm công ty')}</Button>
+            </span>
+          )
+        }
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Input className="max-w-sm" placeholder={t('Tìm công ty…')} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -37,7 +43,7 @@ export default function Companies() {
           {isAdmin ? t('Thêm công ty đầu tiên (khách hàng hoặc thương hiệu bạn viết nội dung cho).') : t('Bạn chưa được thêm vào công ty hoặc dự án nào.')}
         </Empty>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-tour="companies-list">
           {list.data.map((c) => (
             <Link key={c.id} to={`/companies/${c.id}`} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-300 hover:shadow">
               <div className="flex items-start gap-3">

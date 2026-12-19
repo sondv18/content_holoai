@@ -34,7 +34,9 @@ export default function Settings() {
   return (
     <div>
       <PageHeader title={t('Cài đặt')} />
-      <Tabs value={tab} onChange={setTab} items={items} />
+      <div data-tour="settings-tabs">
+        <Tabs value={tab} onChange={setTab} items={items} />
+      </div>
       {tab === 'ai' && <AiProviders />}
       {tab === 'users' && <Users />}
       {tab === 'usage' && <Usage />}
@@ -89,6 +91,7 @@ function AiProviders() {
   if (!q.data) return <Loading />;
   return (
     <div className="space-y-4">
+      <div data-tour="settings-ai-providers">
       <Card
         title={t('Nhà cung cấp AI')}
         actions={<Button onClick={() => setEdit('new')}>{t('+ Thêm AI')}</Button>}
@@ -125,7 +128,10 @@ function AiProviders() {
           </div>
         )}
       </Card>
-      <AutoSettingsCard />
+      </div>
+      <div data-tour="settings-ai-auto">
+        <AutoSettingsCard />
+      </div>
       {edit && <ProviderDialog p={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </div>
   );
