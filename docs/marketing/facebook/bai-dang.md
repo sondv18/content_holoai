@@ -35,6 +35,6 @@ Không thu phí tháng, không giới hạn số khách hàng hay số bài. Dù
 ━━━━━━━━━━━━━━
 🛠️ Muốn thêm tính năng? Tải mã nguồn về, mở bằng công cụ lập trình AI bạn thích, mô tả bằng tiếng Việt điều bạn cần, ví dụ "thêm nút đăng bài thẳng lên WordPress" hay "thêm loại nội dung kịch bản video ngắn". Mã nguồn mở theo giấy phép GPL-3.0.
 👉 Tải về và xem hướng dẫn: https://github.com/sondv18/content_holoai/releases
-(Máy Windows: tải ContentHoloAI-0.2.4-Setup.exe. Cài lên VPS: tải install.sh rồi chạy sudo bash install.sh)
+(Máy Windows: tải ContentHoloAI-0.2.5-Setup.exe. Cài lên VPS: tải install.sh rồi chạy sudo bash install.sh)
 Bạn đang viết content cho bao nhiêu khách cùng lúc, hay bị AI viết lệch giọng ở đâu nhất? Bình luận bên dưới nhé 👇
 #PhanMemVietContent #Copywriter #Agency #ContentMarketing #AI #MienPhi #MaNguonMo #VibeCode #HOLOContent
