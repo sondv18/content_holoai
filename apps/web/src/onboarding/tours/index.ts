@@ -104,9 +104,8 @@ const companies: TourDef = {
       target: 'company-tabs',
       optional: true,
       title: 'Dự án, Brand Kit, Thành viên',
-      body: 'Mở thẻ Brand Kit để khai báo giọng văn, quy tắc (cụm từ bắt buộc, từ cấm), thuật ngữ và bài mẫu. AI viết mọi bài của công ty theo Brand Kit này.',
+      body: 'Mở thẻ Brand Kit rồi bấm Tiếp để xem cách khai báo giọng văn, quy tắc (cụm từ bắt buộc, từ cấm), thuật ngữ và bài mẫu. AI viết mọi bài của công ty theo Brand Kit này.',
       side: 'bottom',
-      advanceWhen: { appear: 'brand-kit' },
     },
     {
       target: 'brand-kit',

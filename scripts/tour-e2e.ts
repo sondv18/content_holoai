@@ -289,8 +289,11 @@ async function openRecord(page: Page, label: string, route: string, listStep: st
   // chờ bước đổi (màn bản ghi tải xong, advanceWhen.appear thấy phần tử)
   await page.waitForFunction((prev) => document.querySelector('.driver-popover')?.getAttribute('data-tour-step') !== prev, listStep, { timeout: 15000 }).catch(() => {});
   const q = await readPop(page);
+  // tổng "Bước x/y" không đổi khi bản ghi mở ra (bước trong bản ghi đã tính từ đầu)
+  const total = (t?: string) => /\/(\d+)\s*$/.exec(t ?? '')?.[1];
   if (q?.step !== expectStep) errors.push(`[${label}] ${route}: mở bản ghi xong, bước "${q?.step}", mong "${expectStep}"`);
-  else console.log(`  ${label} mở bản ghi ${route}: ${expectStep}`);
+  else if (total(q.progress) !== total(p.progress)) errors.push(`[${label}] ${route}: tổng bước đổi khi mở bản ghi ("${p.progress}" → "${q.progress}")`);
+  else console.log(`  ${label} mở bản ghi ${route}: ${expectStep} (${p.progress} → ${q.progress})`);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${label}-mo-ban-ghi${route.replace(/\//g, '-')}.png`) });
   await page.locator('.driver-popover-close-btn').click();
 }
@@ -305,6 +308,10 @@ try {
       await quietOnboarding(ctx, me.store.id, me.user.id);
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(`[${acc.user}-${vp.name}] lỗi trang: ${e.message}`));
+      // Màn/nút mà máy chủ từ chối (quyền menu ≠ quyền máy chủ): mọi API lỗi khi đi qua các màn đều báo
+      page.on('response', (r) => {
+        if (r.url().includes('/api/v1/') && r.status() >= 400) errors.push(`[${acc.user}-${vp.name}] API ${r.request().method()} ${r.url().replace(BASE, '')} → ${r.status()}`);
+      });
       const label = `${me.user.role}-${vp.name}`;
       console.log(`Kiểm tra ${label}`);
       await checkSelectors(page, label, me, vp.desktop);

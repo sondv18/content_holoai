@@ -84,8 +84,8 @@ const en: Record<string, string> = {
   'Bấm vào một công ty để xem dự án, Brand Kit và thành viên. Hướng dẫn sẽ tự đi tiếp khi công ty mở ra.':
     'Click a company to see its projects, Brand Kit and members. The guide continues once the company opens.',
   'Dự án, Brand Kit, Thành viên': 'Projects, Brand Kit, Members',
-  'Mở thẻ Brand Kit để khai báo giọng văn, quy tắc (cụm từ bắt buộc, từ cấm), thuật ngữ và bài mẫu. AI viết mọi bài của công ty theo Brand Kit này.':
-    'Open the Brand Kit tab to describe the voice, rules (required phrases, banned words), terms and sample posts. AI writes every article for this company by this Brand Kit.',
+  'Mở thẻ Brand Kit rồi bấm Tiếp để xem cách khai báo giọng văn, quy tắc (cụm từ bắt buộc, từ cấm), thuật ngữ và bài mẫu. AI viết mọi bài của công ty theo Brand Kit này.':
+    'Open the Brand Kit tab and click Next to see how to describe the voice, rules (required phrases, banned words), terms and sample posts. AI writes every article for this company by this Brand Kit.',
   'Brand Kit': 'Brand Kit',
   'Điền giọng văn và quy tắc của khách. Bài thiếu cụm từ bắt buộc hoặc dùng từ cấm sẽ bị nhắc ở bước Kiểm tra và khi gửi duyệt.':
     'Fill in the client\'s voice and rules. Articles missing a required phrase or using a banned word are flagged in the Check step and when submitted for review.',

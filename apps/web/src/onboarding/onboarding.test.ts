@@ -224,9 +224,11 @@ describe('Hành trình liền mạch qua nhiều màn', () => {
     expect(stepCounter(6, new Set([2, 3, 5]), 4)).toEqual({ current: 3, total: 3 });
   });
 
-  it('HOLO Content: bước trong bài viết được tính vào tổng ngay từ đầu', () => {
+  it('HOLO Content: bước trong công ty / bài viết được tính vào tổng ngay từ đầu', () => {
     const art = tour('articles');
     expect([...gatedSteps(art, stepsForDevice(art, true))]).toEqual([4, 5]);
+    const co = tour('companies');
+    expect([...gatedSteps(co, stepsForDevice(co, true))]).toEqual([2, 3, 4]);
   });
 
   it('mỗi màn trong hành trình có tên ngắn, màn đầu, và bước đầu có route', () => {
