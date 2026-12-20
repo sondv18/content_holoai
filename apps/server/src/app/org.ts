@@ -313,7 +313,8 @@ export function saveUser(ctx: AppContext, actor: Actor, id: string | null, input
   }
   const cur = ctx.db.get<Row>('SELECT * FROM users WHERE id = ?', id);
   if (!cur) throw notFound('Người dùng');
-  if (cur.role === 'owner' && (input.role !== 'admin' || !input.active) && cur.id !== actor.userId) throw forbidden('Không sửa được tài khoản chủ hệ thống');
+  // Chỉ chính chủ hệ thống sửa được tài khoản chủ: quản trị đổi mật khẩu / tên đăng nhập của chủ là chiếm quyền chủ
+  if (cur.role === 'owner' && actor.role !== 'owner') throw forbidden('Không sửa được tài khoản chủ hệ thống');
   const role = cur.role === 'owner' ? 'owner' : input.role;
   const other = ctx.db.get('SELECT 1 FROM users WHERE username = ? AND id <> ?', input.username, id);
   if (other) throw conflict('USERNAME_TAKEN', 'Tên đăng nhập đã có');
