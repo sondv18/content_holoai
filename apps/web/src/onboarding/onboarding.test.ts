@@ -12,6 +12,7 @@ import {
   canView,
   checklistProgress,
   computeChecklist,
+  gatedSteps,
   journeySegments,
   nextPos,
   prevPos,
@@ -30,7 +31,7 @@ import { compareVersions, pendingWhatsNew } from './version.ts';
 import { CHECKLIST, CHECKLIST_PERM, FULL_JOURNEY, JOURNEYS, TOURS } from './tours/index.ts';
 import EN from './i18n.en.ts';
 import { permissionsOf } from './perms.ts';
-import type { TourDef, Viewer } from './types.ts';
+import type { TourDef, TourStep, Viewer } from './types.ts';
 
 const memKV = (): KV & { m: Map<string, string> } => {
   const m = new Map<string, string>();
@@ -205,6 +206,27 @@ describe('Hành trình liền mạch qua nhiều màn', () => {
     expect(stepCounter(5, new Set([2, 3]), 1)).toEqual({ current: 2, total: 3 });
     expect(stepCounter(5, new Set(), 0)).toEqual({ current: 1, total: 5 });
     expect(stepCounter(5, new Set([4]), 3)).toEqual({ current: 4, total: 4 });
+  });
+
+  it('bước chờ mở bản ghi vẫn tính vào tổng, chỉ ngay sau bước có advanceWhen', () => {
+    const tourX = { id: 'x', title: 'X', routes: ['/rooms'], steps: [] } as unknown as TourDef;
+    const steps = [
+      { title: 'Danh sách', target: 'list' },
+      { title: 'Bấm vào một phòng', target: 'row', advanceWhen: { appear: 'room-detail' } },
+      { title: 'Chi tiết', target: 'room-detail', optional: true },
+      { title: 'Nhận phòng', target: 'check-in', optional: true },
+      { title: 'Lọc', target: 'filter' },
+      { title: 'Ghi chú', target: 'note', optional: true },
+    ] as TourStep[];
+    expect([...gatedSteps(tourX, steps)]).toEqual([2, 3]);
+    expect(stepCounter(6, new Set([5]), 1)).toEqual({ current: 2, total: 5 });
+    expect(stepCounter(6, new Set([5]), 2)).toEqual({ current: 3, total: 5 });
+    expect(stepCounter(6, new Set([2, 3, 5]), 4)).toEqual({ current: 3, total: 3 });
+  });
+
+  it('HOLO Content: bước trong bài viết được tính vào tổng ngay từ đầu', () => {
+    const art = tour('articles');
+    expect([...gatedSteps(art, stepsForDevice(art, true))]).toEqual([4, 5]);
   });
 
   it('mỗi màn trong hành trình có tên ngắn, màn đầu, và bước đầu có route', () => {
