@@ -862,8 +862,10 @@ function WritePanel({
                   disabled={busy}
                   onClick={() => onWriteSection(s)}
                   className={cx(
-                    'flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm hover:border-violet-400 hover:bg-violet-50 disabled:opacity-50',
-                    s.startsWith('###') && 'ml-4 w-[calc(100%-1rem)]',
+                    'flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-sm hover:border-violet-400 hover:bg-violet-50 disabled:opacity-50',
+                    // Mục con (H3) thụt vào 1rem: chỉ dùng MỘT lớp độ rộng. Có cả w-full thì w-full thắng (Tailwind xếp sau)
+                    // và nút tràn ra ngoài khung đúng 1rem (scripts/editor-layout-e2e.ts đo lại).
+                    s.startsWith('###') ? 'ml-4 w-[calc(100%-1rem)]' : 'w-full',
                     done ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200',
                   )}
                 >
