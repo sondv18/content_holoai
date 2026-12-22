@@ -366,13 +366,23 @@ function ProviderDialog({ p, onClose }: { p: AiProviderDto | null; onClose: () =
 function Users() {
   const q = useQuery({ queryKey: ['users'], queryFn: () => api.get<UserDto[]>('/users') });
   const [edit, setEdit] = useState<UserDto | 'new' | null>(null);
+  const meRole = useApp((s) => s.me?.role);
   if (!q.data) return <Loading />;
   return (
     <Card title={t('Người dùng')} actions={<Button onClick={() => setEdit('new')}>{t('+ Thêm người dùng')}</Button>}>
       <p className="mb-3 text-sm text-slate-500">{t('Thành viên chỉ thấy công ty / dự án được thêm vào (mục Thành viên trong công ty hoặc dự án).')}</p>
       <div className="divide-y divide-slate-100">
-        {q.data.map((u) => (
-          <button key={u.id} className="flex w-full flex-wrap items-center gap-3 py-2 text-left hover:bg-slate-50" onClick={() => setEdit(u)}>
+        {q.data.map((u) => {
+          // Tài khoản chủ hệ thống: chỉ chính chủ sửa được (máy chủ cũng chặn)
+          const locked = u.role === 'owner' && meRole !== 'owner';
+          return (
+          <button
+            key={u.id}
+            className="flex w-full flex-wrap items-center gap-3 py-2 text-left hover:bg-slate-50 disabled:cursor-default disabled:hover:bg-transparent"
+            onClick={() => setEdit(u)}
+            disabled={locked}
+            title={locked ? t('Chỉ chủ hệ thống sửa được tài khoản này') : undefined}
+          >
             <div className="min-w-0 flex-1">
               <div className="font-medium">
                 {u.fullName} {!u.active && <Badge>{t('Đã khóa')}</Badge>}
@@ -382,7 +392,8 @@ function Users() {
             <Badge color={u.role === 'member' ? 'slate' : 'brand'}>{t(ROLE_LABELS[u.role])}</Badge>
             <span className="w-32 text-right text-xs text-slate-500">{u.lastLoginAt ? fmtAgo(u.lastLoginAt) : t('chưa đăng nhập')}</span>
           </button>
-        ))}
+          );
+        })}
       </div>
       {edit && <UserDialog u={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </Card>

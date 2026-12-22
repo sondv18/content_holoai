@@ -299,6 +299,7 @@ export const EN: Record<string, string> = {
   'Đã khóa': 'Locked',
   'chưa đăng nhập': 'never signed in',
   'Sửa người dùng': 'Edit user',
+  'Chỉ chủ hệ thống sửa được tài khoản này': 'Only the system owner can edit this account',
   'Thêm người dùng': 'Add user',
   'Họ tên': 'Full name',
   'Mật khẩu mới (để trống nếu không đổi)': 'New password (leave empty to keep it)',
