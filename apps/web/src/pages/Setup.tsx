@@ -5,14 +5,17 @@ import { t } from '../lib/i18n.ts';
 import { toast } from '../lib/store.ts';
 import { Button, Field, Input } from '../components/ui.tsx';
 import { AuthShell } from './Login.tsx';
+import { AcceptTerms } from '../components/Terms.tsx';
 
 export function SetupPage({ needsToken, onDone }: { needsToken: boolean; onDone: () => void }) {
   const [f, setF] = useState({ fullName: '', username: '', password: '', password2: '', setupToken: '' });
   const [busy, setBusy] = useState(false);
+  const [agree, setAgree] = useState(false);
   const [err, setErr] = useState('');
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!agree) return setErr(t('Cần đồng ý điều khoản sử dụng để tiếp tục'));
     if (f.password !== f.password2) return setErr(t('Hai mật khẩu không khớp'));
     setBusy(true);
     setErr('');
@@ -47,8 +50,9 @@ export function SetupPage({ needsToken, onDone }: { needsToken: boolean; onDone:
         <Field label={t('Nhập lại mật khẩu')}>
           <Input type="password" value={f.password2} onChange={set('password2')} autoComplete="new-password" />
         </Field>
+        <AcceptTerms checked={agree} onChange={setAgree} />
         {err && <div className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
-        <Button type="submit" className="w-full" loading={busy}>
+        <Button type="submit" className="w-full" loading={busy} disabled={!agree}>
           {t('Tạo tài khoản')}
         </Button>
       </form>

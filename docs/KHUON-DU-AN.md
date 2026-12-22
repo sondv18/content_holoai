@@ -106,3 +106,18 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm build
 pnpm package                   # đóng gói Windows (cần Windows; có NSIS thì ra cả Setup.exe)
 node scripts/i18n.mjs missing  # câu giao diện chưa dịch
 ```
+
+## 9. Điều khoản, miễn trừ trách nhiệm, bảo mật (BẮT BUỘC cho mọi dự án mới)
+
+Mỗi dự án phát hành mã nguồn phải có đủ:
+
+- `MIEN-TRU-TRACH-NHIEM.md`: nguyên trạng, không bảo hành; giới hạn trách nhiệm; **tác giả chỉ chịu trách nhiệm bản chính thức trên kho mã, bản người khác sửa/đóng gói lại/tải nơi khác (kể cả lỗi bảo mật, mã độc họ gây ra) do họ chịu**; trách nhiệm người vận hành; lưu ý riêng sản phẩm; tóm tắt tiếng Anh.
+- `DIEU-KHOAN-BO-SUNG.md`: điều khoản bổ sung GPL-3 Điều 7: 7a miễn trừ, 7c bản sửa đổi phải ghi rõ, 7e không cấp quyền dùng tên/thương hiệu HOLO, 7f bồi hoàn. Không thêm hạn chế nào ngoài Điều 7 (ví dụ cấm sửa code là trái GPL).
+- `SECURITY.md`: báo lỗ hổng riêng qua GitHub Security Advisories; liệt kê cơ chế bảo mật có thật trong code; khuyến nghị người dùng; nghĩa vụ người fork.
+- Mục "Miễn trừ trách nhiệm, điều khoản bổ sung, bảo mật" cuối README.
+- `apps/web/src/components/Terms.tsx`: `LegalSummary` (màn Giới thiệu / tab Cài đặt "Giới thiệu & điều khoản") và `AcceptTerms` (ô đồng ý **bắt buộc** ở màn Thiết lập lần đầu, nút tạo tài khoản bị khóa tới khi tích).
+- `scripts/package.mjs`: `LICENSE.txt` của bộ cài = miễn trừ + điều khoản bổ sung + GPL (có BOM để NSIS hiện tiếng Việt), chép kèm 3 file .md vào thư mục cài.
+
+Nguyên tắc bảo mật: mã nguồn công khai nên **không bao giờ** nhúng khóa, mật khẩu, tài khoản mặc định vào code. Mỗi bản cài tự sinh bí mật (`secret.key` / biến `*_SECRET`), mật khẩu băm scrypt + muối, cookie HttpOnly/SameSite + CSRF, chống dò mật khẩu, kiểm tra quyền ở máy chủ, kiểm tra Host/Origin, CSP. Nếu sau này có tự cập nhật thì bản cập nhật phải ký số.
+
+Bộ sinh mẫu: `docs/khuon-dieu-khoan/gen_docs.py` (thêm một mục vào bảng `P`: tên, kho mã, tiền tố biến môi trường, bí mật cần giữ, lưu ý riêng, dịch vụ bên thứ ba, cơ chế bảo mật riêng) và `gen_ui.py` (Terms.tsx + bước đóng gói). Sau đó gắn `AcceptTerms` vào Setup, `LegalSummary` vào Cài đặt/Giới thiệu, dịch 14 câu sang tiếng Anh. Kiểm lại từng câu trong SECURITY.md cho khớp code thật của dự án.

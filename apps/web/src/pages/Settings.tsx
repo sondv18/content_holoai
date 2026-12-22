@@ -9,10 +9,11 @@ import { t } from '../lib/i18n.ts';
 import { fmtAgo, fmtNum, fmtUsd, monthStartMs } from '../lib/format.ts';
 import { toast, useApp } from '../lib/store.ts';
 import { Appearance } from '../components/Appearance.tsx';
+import { LegalSummary } from '../components/Terms.tsx';
 import { useAutoSettings } from '../components/AiJobs.tsx';
 import { Badge, Button, Card, Empty, Field, Input, Loading, Modal, PageHeader, Select, Tabs } from '../components/ui.tsx';
 
-type Tab = 'ai' | 'users' | 'usage' | 'appearance' | 'account';
+type Tab = 'ai' | 'users' | 'usage' | 'appearance' | 'account' | 'about';
 
 export default function Settings() {
   const isAdmin = useApp((s) => s.isAdmin)();
@@ -28,6 +29,7 @@ export default function Settings() {
     { id: 'usage', label: t('Chi phí AI') },
     { id: 'appearance', label: t('Giao diện & ngôn ngữ') },
     { id: 'account', label: t('Tài khoản') },
+    { id: 'about', label: t('Giới thiệu & điều khoản') },
   ];
   const tab: Tab = items.find((i) => i.id === sp.get('tab'))?.id ?? (isAdmin ? 'ai' : 'account');
   const setTab = (v: Tab) => setSp({ tab: v }, { replace: true });
@@ -42,6 +44,11 @@ export default function Settings() {
       {tab === 'usage' && <Usage />}
       {tab === 'appearance' && <Appearance />}
       {tab === 'account' && <Account />}
+      {tab === 'about' && (
+        <Card title={t('Điều khoản sử dụng và miễn trừ trách nhiệm')}>
+          <LegalSummary />
+        </Card>
+      )}
     </div>
   );
 }
