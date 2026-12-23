@@ -1,6 +1,6 @@
 {
   "name": "content-holoai",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "private": true,
   "type": "module",
   "description": "HOLO Content - quản lý và sản xuất nội dung có AI cho copywriter, agency: chạy trên máy hoặc trên VPS",
