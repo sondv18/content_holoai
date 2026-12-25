@@ -100,3 +100,13 @@ Rồi đặt `CH_IMAGE=content-holoai` và `CH_VERSION=latest` trong `.env`.
 - Cần mã khởi tạo để tạo tài khoản chủ đầu tiên.
 - Key AI mã hóa AES-256-GCM, không trả về trình duyệt; chặn gọi AI tới địa chỉ nội bộ (trừ khi bật `CH_ALLOW_PRIVATE_AI`).
 - Tiến trình chạy bằng người dùng thường (`node`), không phải root.
+
+## Quên mật khẩu chủ hoặc quản trị
+
+Trên máy chủ, vào thư mục cài đặt rồi chạy:
+
+```bash
+docker compose exec app node server/main.cjs reset-password
+```
+
+Lệnh in ra mật khẩu tạm. Đăng nhập bằng mật khẩu này rồi đổi ngay. Có nhiều tài khoản thì thêm tên đăng nhập ở cuối lệnh. Dữ liệu giữ nguyên.
