@@ -78,6 +78,11 @@ Dữ liệu: một file SQLite + `secret.key` (mã hóa khóa bí mật, ví d�
 - `launcher/build.ps1`: build bằng `csc.exe` của .NET Framework; số phiên bản lấy từ `package.json`. Icon `launcher/assets/app.ico` (vẽ từ favicon bằng Pillow, nhiều kích thước 16–256).
 - `scripts/package.mjs` (`pnpm package` sau `pnpm build`): ghép `release/<App>/` (exe + `runtime/node.exe` + `server/` + `web/` + LICENSE + giấy phép bên thứ ba + hướng dẫn nhanh), nén portable.zip, gọi `makensis` nếu có ra `Setup.exe`.
 - `installer/*.nsi`: cài vào `%LOCALAPPDATA%\Programs\<App>`, lối tắt Start menu + màn hình, gỡ cài đặt hỏi có xóa dữ liệu không, chặn cài khi ứng dụng đang chạy.
+- **Quy tắc xóa của bộ cài (BẮT BUỘC)**: người dùng có thể gõ thư mục cài là một thư mục đang có dữ liệu (ví dụ `D:\Data`), nên:
+  - Không bao giờ viết `RMDir /r "$INSTDIR"`. `Section "Uninstall"` chỉ xóa đúng file và thư mục con mà `scripts/package.mjs` đã đặt vào `release/<App>/`, cộng `Uninstall.exe`, rồi `RMDir "$INSTDIR"` không có `/r` (chỉ xóa khi đã trống).
+  - Thêm file hay thư mục vào `package.mjs` (ví dụ `skills`) thì phải thêm vào danh sách xóa trong `.nsi`; thư mục con mới thì thêm cả vào `CheckInstDir`.
+  - `RMDir /r "$INSTDIR\web"`, `server`, `runtime` trong `Section "Install"` chỉ an toàn nhờ hàm `CheckInstDir`: chưa có exe của ứng dụng mà đã có thư mục trùng tên thì từ chối cài vào đó. Không bỏ hàm này; gọi ở cả trang chọn thư mục lẫn đầu `Section "Install"` (cài im lặng `/S` không qua trang chọn thư mục).
+  - File `.nsi` lưu UTF-8 có BOM để tiếng Việt hiện đúng.
 - `scripts/check-licenses.mjs`: chỉ cho phép giấy phép tương thích GPL-3.0 trong dependency production, sinh `THIRD_PARTY_LICENSES.txt`.
 - Exe chưa ký số: Windows hiện SmartScreen, ghi hướng dẫn "Thông tin thêm → Vẫn chạy" trong release notes.
 
