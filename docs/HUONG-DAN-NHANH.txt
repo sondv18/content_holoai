@@ -9,6 +9,8 @@ HOLO Content - HƯỚNG DẪN NHANH (bản chạy trên máy Windows)
      Sao chép địa chỉ rồi dán vào trình duyệt). Chỉ mở được trên chính máy này;
      cả đội cùng dùng thì cài bản máy chủ (VPS), xem docs/04-cai-dat-vps.md.
    - Lần đầu: tạo tài khoản quản trị.
+   - Có bản mới: phần mềm hiện thông báo, chủ bấm Cập nhật ngay. Phần mềm tự tải,
+     sao lưu rồi mở bộ cài. Dữ liệu giữ nguyên. Cần có mạng.
 
 2. BẮT ĐẦU
    - Cài đặt > AI: nhập key OpenAI hoặc Gemini của bạn.
